@@ -1,0 +1,171 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../models/user.dart';
+import '../../providers/auth_provider.dart';
+import '../../theme/app_colors.dart';
+import 'login_screen.dart';
+
+class ForgotPasswordScreen extends ConsumerStatefulWidget {
+  const ForgotPasswordScreen({super.key});
+
+  @override
+  ConsumerState<ForgotPasswordScreen> createState() =>
+      _ForgotPasswordScreenState();
+}
+
+enum _Step { email, otp, newPassword }
+
+class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
+  _Step _step = _Step.email;
+  final _email = TextEditingController();
+  final _otp = TextEditingController();
+  final _newPassword = TextEditingController();
+  final _confirm = TextEditingController();
+  User? _user;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _otp.dispose();
+    _newPassword.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  void _submitEmail() {
+    final repo = ref.read(authRepositoryProvider);
+    final user = repo.findByEmail(_email.text.trim());
+    if (user == null) {
+      setState(() => _error = 'No account found with this email');
+      return;
+    }
+    setState(() {
+      _user = user;
+      _error = null;
+      _step = _Step.otp;
+    });
+  }
+
+  void _submitOtp() {
+    if (_otp.text.trim() != kPrototypeOtp) {
+      setState(() => _error = 'Incorrect OTP. Try again.');
+      return;
+    }
+    setState(() {
+      _error = null;
+      _step = _Step.newPassword;
+    });
+  }
+
+  void _submitNewPassword() {
+    if (_newPassword.text.isEmpty) {
+      setState(() => _error = 'This field is required');
+      return;
+    }
+    if (_newPassword.text != _confirm.text) {
+      setState(() => _error = 'Passwords do not match');
+      return;
+    }
+    ref.read(authRepositoryProvider).resetPassword(_user!, _newPassword.text);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Forgot Password')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: ListView(
+            children: [
+              const SizedBox(height: 16),
+              if (_step == _Step.email) ..._emailStep(),
+              if (_step == _Step.otp) ..._otpStep(),
+              if (_step == _Step.newPassword) ..._newPasswordStep(),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _emailStep() => [
+        Text('Enter your account email',
+            style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Email'),
+        ),
+        const SizedBox(height: 20),
+        ElevatedButton(
+          onPressed: _submitEmail,
+          child: const SizedBox(
+              width: double.infinity,
+              child: Text('Verify', textAlign: TextAlign.center)),
+        ),
+      ];
+
+  List<Widget> _otpStep() => [
+        Text('Enter OTP', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          "Enter the 6-digit code sent to ${_user?.email ?? ''}",
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '(Prototype mode: the code is 123456)',
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(fontStyle: FontStyle.italic),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _otp,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          decoration: const InputDecoration(labelText: 'OTP'),
+        ),
+        const SizedBox(height: 20),
+        ElevatedButton(
+          onPressed: _submitOtp,
+          child: const SizedBox(
+              width: double.infinity,
+              child: Text('Verify', textAlign: TextAlign.center)),
+        ),
+      ];
+
+  List<Widget> _newPasswordStep() => [
+        Text('Reset Password', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _newPassword,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'New Password'),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _confirm,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Confirm Password'),
+        ),
+        const SizedBox(height: 20),
+        ElevatedButton(
+          onPressed: _submitNewPassword,
+          child: const SizedBox(
+              width: double.infinity,
+              child: Text('Reset Password', textAlign: TextAlign.center)),
+        ),
+      ];
+}
