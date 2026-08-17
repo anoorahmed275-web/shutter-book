@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../models/user.dart';
-import '../../providers/auth_provider.dart';
+import '../../controllers/auth_controllers.dart';
+import '../../controllers/database_providers.dart';
+import '../../domain/models/user.dart';
 import '../../theme/app_colors.dart';
 import 'login_screen.dart';
 
@@ -33,9 +34,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _submitEmail() {
-    final repo = ref.read(authRepositoryProvider);
-    final user = repo.findByEmail(_email.text.trim());
+  Future<void> _submitEmail() async {
+    final repo = ref.read(userRepositoryProvider);
+    final user = await repo.findByEmail(_email.text.trim());
+    if (!mounted) return;
     if (user == null) {
       setState(() => _error = 'No account found with this email');
       return;
@@ -58,7 +60,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     });
   }
 
-  void _submitNewPassword() {
+  Future<void> _submitNewPassword() async {
     if (_newPassword.text.isEmpty) {
       setState(() => _error = 'This field is required');
       return;
@@ -67,7 +69,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       setState(() => _error = 'Passwords do not match');
       return;
     }
-    ref.read(authRepositoryProvider).resetPassword(_user!, _newPassword.text);
+    await ref
+        .read(userRepositoryProvider)
+        .resetPassword(_user!.id, hashPassword(_newPassword.text));
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );

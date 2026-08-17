@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/auth_provider.dart';
-import '../../providers/settings_provider.dart';
+import '../../controllers/auth_controllers.dart';
+import '../../controllers/settings_controllers.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/main_shell.dart';
 import 'register_screen.dart';
@@ -28,10 +28,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final repo = ref.read(authRepositoryProvider);
-    final user = repo.login(_identifier.text.trim(), _password.text);
+    final user = await ref
+        .read(authControllerProvider)
+        .login(_identifier.text.trim(), _password.text);
+    if (!mounted) return;
     if (user == null) {
       setState(() => _error = 'Invalid credentials');
       return;

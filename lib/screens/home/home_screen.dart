@@ -1,75 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import '../../providers/dashboard_provider.dart';
+import '../../controllers/dashboard_controller.dart';
+import '../../controllers/order_controllers.dart';
+import '../../controllers/payment_controllers.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/async_value_view.dart';
 import '../../widgets/main_shell.dart';
 import '../customers/customers_screen.dart';
-
-final _currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(dashboardStatsProvider);
+    final statsAsync = ref.watch(dashboardStatsProvider);
 
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 16),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.25,
-            children: [
-              _StatCard(
-                icon: Icons.camera_alt_outlined,
-                color: AppColors.info,
-                label: "This Week's Shoots",
-                value: '${stats.thisWeeksShootsCount}',
-                onTap: () {
-                  final shell =
-                      context.findAncestorStateOfType<MainShellState>();
-                  shell?.goToTab(3); // Calendar tab
-                },
-              ),
-              _StatCard(
-                icon: Icons.payments_outlined,
-                color: AppColors.warning,
-                label: 'Pending Payments',
-                value:
-                    '${stats.pendingPaymentsCount} · ${_currency.format(stats.pendingPaymentsTotal)}',
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          const CustomersScreen(onlyWithBalance: true),
-                    ),
-                  );
-                },
-              ),
-              _StatCard(
-                icon: Icons.event_available_outlined,
-                color: AppColors.success,
-                label: "This Month's Bookings",
-                value: '${stats.thisMonthsBookingsCount}',
-              ),
-              _StatCard(
-                icon: Icons.trending_up,
-                color: AppColors.gold,
-                label: "This Month's Revenue",
-                value: _currency.format(stats.thisMonthsRevenue),
-              ),
-            ],
-          ),
-        ],
+      child: AsyncValueView<DashboardStats>(
+        value: statsAsync,
+        onRetry: () {
+          ref.invalidate(ordersProvider);
+          ref.invalidate(allPaymentsProvider);
+        },
+        data: (context, stats) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text('Dashboard', style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 16),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              childAspectRatio: 1.25,
+              children: [
+                _StatCard(
+                  icon: Icons.camera_alt_outlined,
+                  color: AppColors.info,
+                  label: "This Week's Shoots",
+                  value: '${stats.thisWeeksShootsCount}',
+                  onTap: () {
+                    final shell =
+                        context.findAncestorStateOfType<MainShellState>();
+                    shell?.goToTab(3); // Calendar tab
+                  },
+                ),
+                _StatCard(
+                  icon: Icons.payments_outlined,
+                  color: AppColors.warning,
+                  label: 'Pending Payments',
+                  value:
+                      '${stats.pendingPaymentsCount} · ${stats.pendingPaymentsTotal.format()}',
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const CustomersScreen(onlyWithBalance: true),
+                      ),
+                    );
+                  },
+                ),
+                _StatCard(
+                  icon: Icons.event_available_outlined,
+                  color: AppColors.success,
+                  label: "This Month's Bookings",
+                  value: '${stats.thisMonthsBookingsCount}',
+                ),
+                _StatCard(
+                  icon: Icons.trending_up,
+                  color: AppColors.gold,
+                  label: "This Month's Revenue",
+                  value: stats.thisMonthsRevenue.format(),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'l10n/app_localizations.dart';
-import 'providers/settings_provider.dart';
+import 'controllers/settings_controllers.dart';
 import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
