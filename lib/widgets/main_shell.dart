@@ -42,8 +42,8 @@ class MainShellState extends State<MainShell> {
       body: IndexedStack(index: _index, children: _tabs),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _onFabPressed,
-        icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('New Booking'),
+        icon: const Icon(Icons.add),
+        label: const Text(''),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(

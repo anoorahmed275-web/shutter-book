@@ -1,16 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../models/customer.dart';
-import '../../models/order.dart';
-import '../../models/payment.dart';
-import '../../providers/customer_provider.dart';
-import '../../providers/order_provider.dart';
-import '../../providers/payment_provider.dart';
+import '../../controllers/customer_controllers.dart';
+import '../../controllers/database_providers.dart';
+import '../../controllers/order_controllers.dart';
+import '../../controllers/payment_controllers.dart';
+import '../../domain/models/customer.dart';
+import '../../domain/models/money.dart';
+import '../../domain/models/order.dart';
+import '../../domain/models/payment.dart';
+import '../../domain/order_financials.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/async_value_view.dart';
 
-final _currency =
-    NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+typedef _ScreenData = ({List<Customer> customers, List<Order> orders, List<Payment> payments});
+
+/// Combines the three streams this screen needs into one [AsyncValue] so it
+/// can render through the single shared [AsyncValueView]. `payments` here
+/// is every payment app-wide (not per-order) — needed because the
+/// collapsed-row balance badge and the `onlyWithBalance` filter must now
+/// reconcile against every payment via [OrderFinancials] (F2), not the old
+/// `Order.balance` shortcut.
+AsyncValue<_ScreenData> _combine(
+  AsyncValue<List<Customer>> customersAsync,
+  AsyncValue<List<Order>> ordersAsync,
+  AsyncValue<List<Payment>> paymentsAsync,
+) {
+  if (customersAsync.hasError) {
+    return AsyncValue.error(customersAsync.error!, customersAsync.stackTrace!);
+  }
+  if (ordersAsync.hasError) {
+    return AsyncValue.error(ordersAsync.error!, ordersAsync.stackTrace!);
+  }
+  if (paymentsAsync.hasError) {
+    return AsyncValue.error(paymentsAsync.error!, paymentsAsync.stackTrace!);
+  }
+  final customers = customersAsync.valueOrNull;
+  final orders = ordersAsync.valueOrNull;
+  final payments = paymentsAsync.valueOrNull;
+  if (customers == null || orders == null || payments == null) {
+    return const AsyncValue.loading();
+  }
+  return AsyncValue.data((customers: customers, orders: orders, payments: payments));
+}
 
 class CustomersScreen extends ConsumerStatefulWidget {
   /// When true (used by the Home "Pending Payments" tap-through), only
@@ -28,94 +60,116 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final customers = ref.watch(customerProvider);
-    final orders = ref.watch(orderProvider);
+    final combined = _combine(
+      ref.watch(customersProvider),
+      ref.watch(ordersProvider),
+      ref.watch(allPaymentsProvider),
+    );
 
-    List<Customer> visible = customers;
-    if (widget.onlyWithBalance) {
-      final idsWithBalance =
-          orders.where((o) => o.balance > 0).map((o) => o.customerId).toSet();
-      visible = customers.where((c) => idsWithBalance.contains(c.id)).toList();
-    }
+    final body = AsyncValueView<_ScreenData>(
+      value: combined,
+      onRetry: () {
+        ref.invalidate(customersProvider);
+        ref.invalidate(ordersProvider);
+        ref.invalidate(allPaymentsProvider);
+      },
+      data: (context, screenData) {
+        final paymentsByOrder = <String, List<Payment>>{};
+        for (final p in screenData.payments) {
+          paymentsByOrder.putIfAbsent(p.orderId, () => []).add(p);
+        }
 
-    final body = ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: visible.length,
-      itemBuilder: (context, index) {
-        final customer = visible[index];
-        final customerOrders =
-            orders.where((o) => o.customerId == customer.id).toList();
-        final totalBalance =
-            customerOrders.fold(0.0, (sum, o) => sum + o.balance);
-        final expanded = _expandedCustomerId == customer.id;
+        List<Customer> visible = screenData.customers;
+        if (widget.onlyWithBalance) {
+          final idsWithBalance = screenData.orders
+              .where((o) => OrderFinancials.of(o, paymentsByOrder[o.id] ?? const [])
+                  .hasOutstandingBalance)
+              .map((o) => o.customerId)
+              .toSet();
+          visible = screenData.customers.where((c) => idsWithBalance.contains(c.id)).toList();
+        }
 
-        return Card(
-          child: Column(
-            children: [
-              ListTile(
-                title: Text(customer.name,
-                    style: Theme.of(context).textTheme.titleMedium),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(customer.phone),
-                    if (customerOrders.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: customerOrders
-                            .expand((o) => o.eventTypes)
-                            .toSet()
-                            .map((t) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.forEventType(t)
-                                        .withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(t,
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.forEventType(t))),
-                                ))
-                            .toList(),
-                      ),
-                    ],
-                  ],
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      totalBalance > 0
-                          ? _currency.format(totalBalance)
-                          : 'Fully Paid',
-                      style: TextStyle(
-                        color: totalBalance > 0
-                            ? AppColors.danger
-                            : AppColors.success,
-                        fontWeight: FontWeight.w600,
-                      ),
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: visible.length,
+          itemBuilder: (context, index) {
+            final customer = visible[index];
+            final customerOrders =
+                screenData.orders.where((o) => o.customerId == customer.id).toList();
+            final totalBalance = customerOrders.fold(
+              const Money.zero(),
+              (sum, o) =>
+                  sum + OrderFinancials.of(o, paymentsByOrder[o.id] ?? const []).balance,
+            );
+            final expanded = _expandedCustomerId == customer.id;
+
+            return Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    title: Text(customer.name,
+                        style: Theme.of(context).textTheme.titleMedium),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(customer.phone),
+                        if (customerOrders.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: customerOrders
+                                .expand((o) => o.eventTypes)
+                                .toSet()
+                                .map((t) => Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.forEventType(t)
+                                            .withValues(alpha: 0.18),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(t,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.forEventType(t))),
+                                    ))
+                                .toList(),
+                          ),
+                        ],
+                      ],
                     ),
-                    Icon(expanded ? Icons.expand_less : Icons.expand_more,
-                        color: Colors.grey),
-                  ],
-                ),
-                onTap: () => setState(() {
-                  _expandedCustomerId = expanded ? null : customer.id;
-                }),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          totalBalance.isPositive ? totalBalance.format() : 'Fully Paid',
+                          style: TextStyle(
+                            color: totalBalance.isPositive
+                                ? AppColors.danger
+                                : AppColors.success,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Icon(expanded ? Icons.expand_less : Icons.expand_more,
+                            color: Colors.grey),
+                      ],
+                    ),
+                    onTap: () => setState(() {
+                      _expandedCustomerId = expanded ? null : customer.id;
+                    }),
+                  ),
+                  if (expanded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child:
+                          _CustomerExpansion(customer: customer, orders: customerOrders),
+                    ),
+                ],
               ),
-              if (expanded)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _CustomerExpansion(
-                      customer: customer, orders: customerOrders),
-                ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -163,10 +217,10 @@ class _OrderBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final payments = ref.watch(paymentProvider.notifier).forOrder(order.id);
-    final paidSoFar = order.advanceAmount +
-        payments.fold(0.0, (sum, p) => sum + p.amount);
-    final balance = order.totalAmount - paidSoFar;
+    // Replaces the invalid build()-time synchronous
+    // `ref.watch(paymentProvider.notifier).forOrder(order.id)` call — this
+    // repository method is a real Stream now.
+    final paymentsAsync = ref.watch(paymentsForOrderProvider(order.id));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -177,73 +231,88 @@ class _OrderBlock extends ConsumerWidget {
         border: Border.all(
             color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: AsyncValueView<List<Payment>>(
+        value: paymentsAsync,
+        onRetry: () => ref.invalidate(paymentsForOrderProvider(order.id)),
+        data: (context, payments) {
+          final financials = OrderFinancials.of(order, payments);
+          final balance = financials.balance;
+          // Intentional behaviour change #3: reads the PaymentType.advance
+          // row rather than an Order field — the domain Order has no
+          // advanceAmount at all.
+          final advancePaid = payments
+              .where((p) => p.type == PaymentType.advance)
+              .fold(const Money.zero(), (sum, p) => sum + p.amount);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  children: order.eventTypes
-                      .map((t) => Text('#$t',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.forEventType(t))))
-                      .toList(),
-                ),
-              ),
-              Text(DateFormat('d MMM yyyy').format(order.eventDate),
-                  style: Theme.of(context).textTheme.bodySmall),
-            ],
-          ),
-          if (order.venue != null && order.venue!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(order.venue!, style: Theme.of(context).textTheme.bodySmall),
-            ),
-          const SizedBox(height: 8),
-          _row('Total', _currency.format(order.totalAmount)),
-          _row('Advance', _currency.format(order.advanceAmount)),
-          _row(
-            'Balance',
-            _currency.format(balance),
-            color: balance > 0 ? AppColors.danger : AppColors.success,
-          ),
-          if (payments.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Payment history', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 4),
-            ...payments.map((p) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                          p.type == PaymentType.advance
-                              ? Icons.arrow_downward
-                              : Icons.check_circle_outline,
-                          size: 14,
-                          color: AppColors.success),
-                      const SizedBox(width: 6),
-                      Text(DateFormat('d MMM').format(p.date),
-                          style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(width: 8),
-                      Text(_currency.format(p.amount)),
-                    ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      children: order.eventTypes
+                          .map((t) => Text('#$t',
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.forEventType(t))))
+                          .toList(),
+                    ),
                   ),
-                )),
-          ],
-          const SizedBox(height: 10),
-          if (balance > 0)
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Payment'),
-                onPressed: () => _showAddPaymentDialog(context, ref, order, balance),
+                  Text(DateFormat('d MMM yyyy').format(order.eventDate),
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
               ),
-            ),
-        ],
+              if (order.venue != null && order.venue!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child:
+                      Text(order.venue!, style: Theme.of(context).textTheme.bodySmall),
+                ),
+              const SizedBox(height: 8),
+              _row('Total', order.totalAmount.format()),
+              _row('Advance', advancePaid.format()),
+              _row(
+                'Balance',
+                balance.format(),
+                color: balance.isPositive ? AppColors.danger : AppColors.success,
+              ),
+              if (payments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Payment history', style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 4),
+                ...payments.map((p) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        children: [
+                          Icon(
+                              p.type == PaymentType.advance
+                                  ? Icons.arrow_downward
+                                  : Icons.check_circle_outline,
+                              size: 14,
+                              color: AppColors.success),
+                          const SizedBox(width: 6),
+                          Text(DateFormat('d MMM').format(p.date),
+                              style: Theme.of(context).textTheme.bodySmall),
+                          const SizedBox(width: 8),
+                          Text(p.amount.format()),
+                        ],
+                      ),
+                    )),
+              ],
+              const SizedBox(height: 10),
+              if (balance.isPositive)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add Payment'),
+                    onPressed: () => _showAddPaymentDialog(context, ref, order, balance),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -262,7 +331,7 @@ class _OrderBlock extends ConsumerWidget {
       );
 
   void _showAddPaymentDialog(
-      BuildContext context, WidgetRef ref, Order order, double balance) {
+      BuildContext context, WidgetRef ref, Order order, Money balance) {
     final controller = TextEditingController();
     showDialog(
       context: context,
@@ -272,18 +341,18 @@ class _OrderBlock extends ConsumerWidget {
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-              labelText: 'Amount', hintText: 'Up to ${_currency.format(balance)}'),
+              labelText: 'Amount', hintText: 'Up to ${balance.format()}'),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () {
-              final amount = double.tryParse(controller.text.trim());
-              if (amount == null || amount <= 0) return;
-              ref.read(paymentProvider.notifier).add(
+              final rupees = double.tryParse(controller.text.trim());
+              if (rupees == null || rupees <= 0) return;
+              ref.read(paymentRepositoryProvider).add(
                     orderId: order.id,
-                    amount: amount,
+                    amount: Money((rupees * 100).round()),
                     type: PaymentType.balance,
                   );
               Navigator.of(ctx).pop();

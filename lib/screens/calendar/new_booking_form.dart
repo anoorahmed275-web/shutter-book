@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../models/customer.dart';
-import '../../models/event_types.dart';
-import '../../providers/customer_provider.dart';
-import '../../providers/order_provider.dart';
+import '../../controllers/customer_controllers.dart';
+import '../../controllers/database_providers.dart';
+import '../../domain/models/customer.dart';
+import '../../domain/models/event_types.dart';
+import '../../domain/models/money.dart';
 import '../../theme/app_colors.dart';
 
 class NewBookingForm extends ConsumerStatefulWidget {
@@ -69,7 +70,16 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     });
   }
 
-  void _submit() {
+  /// Parses a decimal-rupee text field into paise without ever holding a
+  /// `double` in the domain/data layers — the transient `double` here is
+  /// purely for parsing user-typed decimal input, same as the old
+  /// `double.tryParse` did, just feeding a [Money] instead of a raw double.
+  Money _parseMoney(String text) {
+    final rupees = double.tryParse(text.trim()) ?? 0;
+    return Money((rupees * 100).round());
+  }
+
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedEventTypes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -78,7 +88,13 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
       return;
     }
 
-    Customer? customer = _selectedCustomer;
+    final eventTypes = _selectedEventTypes.toList();
+    final venue = _venue.text.trim().isEmpty ? null : _venue.text.trim();
+    final totalAmount = _parseMoney(_totalAmount.text);
+    final advanceAmount = _parseMoney(_advanceAmount.text);
+    final notes = _notes.text.trim().isEmpty ? null : _notes.text.trim();
+    final documents = List<String>.of(_documents);
+
     if (_creatingNewCustomer) {
       if (_newCustomerName.text.trim().isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -86,30 +102,41 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
         );
         return;
       }
-      customer = ref.read(customerProvider.notifier).add(
-            name: _newCustomerName.text.trim(),
-            phone: _newCustomerPhone.text.trim(),
+      // Customer + order (+ advance payment, if any) in ONE atomic
+      // transaction — replaces the old non-atomic two-step write
+      // (customerProvider.notifier.add then orderProvider.notifier.add).
+      await ref.read(orderRepositoryProvider).createWithNewCustomer(
+            customerName: _newCustomerName.text.trim(),
+            customerPhone: _newCustomerPhone.text.trim(),
+            eventTypes: eventTypes,
+            eventDate: _eventDate,
+            venue: venue,
+            totalAmount: totalAmount,
+            advanceAmount: advanceAmount,
+            notes: notes,
+            documents: documents,
+          );
+    } else {
+      final customer = _selectedCustomer;
+      if (customer == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Select or create a customer')),
+        );
+        return;
+      }
+      await ref.read(orderRepositoryProvider).create(
+            customerId: customer.id,
+            eventTypes: eventTypes,
+            eventDate: _eventDate,
+            venue: venue,
+            totalAmount: totalAmount,
+            advanceAmount: advanceAmount,
+            notes: notes,
+            documents: documents,
           );
     }
 
-    if (customer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select or create a customer')),
-      );
-      return;
-    }
-
-    ref.read(orderProvider.notifier).add(
-          customerId: customer.id,
-          eventTypes: _selectedEventTypes.toList(),
-          eventDate: _eventDate,
-          venue: _venue.text.trim().isEmpty ? null : _venue.text.trim(),
-          totalAmount: double.tryParse(_totalAmount.text.trim()) ?? 0,
-          advanceAmount: double.tryParse(_advanceAmount.text.trim()) ?? 0,
-          notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-          documents: _documents.isEmpty ? null : List.of(_documents),
-        );
-
+    if (!mounted) return;
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Booking created')),
@@ -118,7 +145,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
 
   @override
   Widget build(BuildContext context) {
-    final customers = ref.watch(customerProvider);
+    final customers = ref.watch(customersProvider).valueOrNull ?? const [];
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,

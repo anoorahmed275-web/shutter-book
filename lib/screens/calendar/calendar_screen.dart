@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
-import '../../models/order.dart';
-import '../../providers/customer_provider.dart';
-import '../../providers/order_provider.dart';
-import '../../providers/settings_provider.dart';
+import '../../controllers/order_controllers.dart';
+import '../../controllers/settings_controllers.dart';
+import '../../domain/models/order.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/async_value_view.dart';
 import 'new_booking_form.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
@@ -77,45 +77,48 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final orders = ref.watch(orderProvider);
-    ref.watch(customerProvider); // rebuild when customer list changes too
+    final ordersAsync = ref.watch(ordersProvider);
     final locale = ref.watch(localeProvider);
 
     return SafeArea(
-      child: Localizations.override(
-        context: context,
-        locale: locale,
-        child: Builder(
-          builder: (localizedContext) => SfCalendar(
-            view: CalendarView.month,
-            controller: _calendarController,
-            dataSource: _OrderDataSource(orders),
-            todayHighlightColor: AppColors.gold,
-            selectionDecoration: BoxDecoration(
-              border: Border.all(color: AppColors.gold, width: 2),
-              borderRadius: BorderRadius.circular(4),
-              shape: BoxShape.rectangle,
-            ),
-            headerStyle: const CalendarHeaderStyle(
-              textStyle: TextStyle(
-                fontFamily: 'DMSerifDisplay',
-                fontSize: 20,
+      child: AsyncValueView<List<Order>>(
+        value: ordersAsync,
+        onRetry: () => ref.invalidate(ordersProvider),
+        data: (context, orders) => Localizations.override(
+          context: context,
+          locale: locale,
+          child: Builder(
+            builder: (localizedContext) => SfCalendar(
+              view: CalendarView.month,
+              controller: _calendarController,
+              dataSource: _OrderDataSource(orders),
+              todayHighlightColor: AppColors.gold,
+              selectionDecoration: BoxDecoration(
+                border: Border.all(color: AppColors.gold, width: 2),
+                borderRadius: BorderRadius.circular(4),
+                shape: BoxShape.rectangle,
               ),
-            ),
-            monthViewSettings: const MonthViewSettings(
-              showAgenda: true,
-              appointmentDisplayMode: MonthAppointmentDisplayMode.appointment,
-              agendaStyle: AgendaStyle(
-                appointmentTextStyle: TextStyle(fontSize: 13),
+              headerStyle: const CalendarHeaderStyle(
+                textStyle: TextStyle(
+                  fontFamily: 'DMSerifDisplay',
+                  fontSize: 20,
+                ),
               ),
+              monthViewSettings: const MonthViewSettings(
+                showAgenda: true,
+                appointmentDisplayMode: MonthAppointmentDisplayMode.appointment,
+                agendaStyle: AgendaStyle(
+                  appointmentTextStyle: TextStyle(fontSize: 13),
+                ),
+              ),
+              onTap: (details) {
+                if (details.targetElement == CalendarElement.calendarCell ||
+                    details.targetElement == CalendarElement.appointment) {
+                  final date = details.date ?? DateTime.now();
+                  _openBookingForm(date);
+                }
+              },
             ),
-            onTap: (details) {
-              if (details.targetElement == CalendarElement.calendarCell ||
-                  details.targetElement == CalendarElement.appointment) {
-                final date = details.date ?? DateTime.now();
-                _openBookingForm(date);
-              }
-            },
           ),
         ),
       ),

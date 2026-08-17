@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/settings_provider.dart';
+import '../../controllers/settings_controllers.dart';
 import '../auth/login_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {

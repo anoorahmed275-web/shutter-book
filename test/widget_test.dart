@@ -1,30 +1,37 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
+// Smoke test — replaces the stale, non-compiling default Flutter
+// counter-app boilerplate that shipped with this project (it asserted a
+// '0'/'1' counter and a '+' icon that have never existed in ShutterBook;
+// see the Phase 1 audit's F10 finding). Boots the real app against the
+// same in-memory drift database helper the repository tests use
+// (`test/data/local/test_database.dart`), confirming the app starts,
+// opens SQLite, and routes Splash -> Login on a fresh install with no
+// session — with no Hive involved anywhere.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:shutterbook/app.dart';
+import 'package:shutterbook/controllers/database_providers.dart';
+import 'package:shutterbook/screens/auth/login_screen.dart';
+
+import 'data/local/test_database.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const ProviderScope(child: ShutterBookApp()));
+  testWidgets('fresh install boots to Login (no session, no Hive)', (tester) async {
+    final db = openTestDatabase();
+    addTearDown(db.close);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const ShutterBookApp(),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Splash's async gate (open the database, read the persisted session)
+    // needs to settle before routing happens.
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
   });
 }

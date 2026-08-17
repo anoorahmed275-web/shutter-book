@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../providers/auth_provider.dart';
+import '../../controllers/auth_controllers.dart';
+import '../../controllers/database_providers.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -29,21 +30,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final repo = ref.read(authRepositoryProvider);
-    if (repo.findByEmail(_email.text) != null) {
+    final repo = ref.read(userRepositoryProvider);
+    if (await repo.findByEmail(_email.text) != null) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('An account with this email already exists')),
       );
       return;
     }
-    repo.register(
+    await repo.register(
       name: _name.text.trim(),
       email: _email.text.trim(),
       phone: _phone.text.trim(),
-      password: _password.text,
+      passwordHash: hashPassword(_password.text),
     );
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
     );
