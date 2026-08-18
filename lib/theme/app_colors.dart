@@ -1,30 +1,10 @@
-import 'package:flutter/material.dart';
+/// Legacy re-export. The real `AppColors` class now lives in
+/// `app_tokens.dart` — the single colour source of truth (Phase 3). This
+/// file exists only so screens Phase 3 didn't restyle (Pipeline, Customers,
+/// Calendar, New Booking Form, Login, Register, Forgot Password) keep
+/// compiling against their existing `import '.../theme/app_colors.dart'`
+/// without any changes. Phase 4/5 should switch those imports to
+/// `app_tokens.dart` directly and delete this file.
+library;
 
-/// Central palette for ShutterBook. Gold stays the constant accent in
-/// both light and dark mode; everything else flips around it.
-class AppColors {
-  AppColors._();
-
-  static const Color gold = Color(0xFFC9972A);
-  static const Color darkBg = Color(0xFF1A1612);
-  static const Color lightBg = Color(0xFFF7F3EE);
-
-  static const Color success = Color(0xFF3F8F5F);
-  static const Color danger = Color(0xFFC24141);
-  static const Color warning = Color(0xFFD98E2C);
-  static const Color info = Color(0xFF3B7EA6);
-
-  // Event-type tag colors — used on Pipeline cards and Calendar chips.
-  static const Map<String, Color> eventTypeColors = {
-    'Wedding': Color(0xFFB8455C),
-    'Reception': Color(0xFF9C5FC9),
-    'Engagement': Color(0xFFD98E2C),
-    'Birthday': Color(0xFF3B9E7C),
-    'Maternity': Color(0xFFE0879C),
-    'Corporate': Color(0xFF3B7EA6),
-    'Other': Color(0xFF7A7466),
-  };
-
-  static Color forEventType(String type) =>
-      eventTypeColors[type] ?? eventTypeColors['Other']!;
-}
+export 'app_tokens.dart' show AppColors;

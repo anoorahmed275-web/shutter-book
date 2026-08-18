@@ -60,7 +60,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
               style: TextStyle(
                 fontFamily: 'DMSerifDisplay',
                 fontSize: 28,
-                color: Color(0xFFF2EDE6),
+                color: AppColors.textPrimaryDark,
               ),
             ),
           ],
