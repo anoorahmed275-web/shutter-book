@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../theme/app_colors.dart';
+
 import '../screens/profile/profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../theme/app_tokens.dart';
 
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   const AppHeader({super.key});
@@ -11,20 +12,20 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     final textTheme = Theme.of(context).textTheme;
     return AppBar(
       automaticallyImplyLeading: false,
-      titleSpacing: 16,
+      titleSpacing: AppSpacing.lg,
       title: Row(
         children: [
           Container(
             width: 34,
             height: 34,
             decoration: const BoxDecoration(
-              color: AppColors.gold,
+              color: AppColors.brand,
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.camera_alt_rounded,
-                color: Colors.black, size: 18),
+                color: Colors.white, size: 18),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.sm),
           Text('ShutterBook',
               style: textTheme.headlineSmall?.copyWith(fontSize: 20)),
         ],
@@ -44,7 +45,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             MaterialPageRoute(builder: (_) => const ProfileScreen()),
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xs),
       ],
     );
   }

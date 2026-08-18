@@ -1,143 +1,211 @@
 import 'package:flutter/material.dart';
-import 'app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'app_tokens.dart';
+
+/// Builds light and dark [ThemeData] purely from [AppColors]/[AppRadius]/
+/// [AppShadows] — no colour, spacing, or radius literal lives here.
 class AppTheme {
   AppTheme._();
 
-  static const String headingFont = 'DMSerifDisplay';
-  static const String bodyFont = 'DMSans';
-
   static ThemeData light() => _build(
         brightness: Brightness.light,
-        scaffoldBg: AppColors.lightBg,
-        onBg: const Color(0xFF241F1A),
-        surface: Colors.white,
+        background: AppColors.backgroundLight,
+        surface: AppColors.surfaceLight,
+        textPrimary: AppColors.textPrimaryLight,
+        textSecondary: AppColors.textSecondaryLight,
+        border: AppColors.borderLight,
       );
 
   static ThemeData dark() => _build(
         brightness: Brightness.dark,
-        scaffoldBg: AppColors.darkBg,
-        onBg: const Color(0xFFF2EDE6),
-        surface: const Color(0xFF241F1A),
+        background: AppColors.backgroundDark,
+        surface: AppColors.surfaceDark,
+        textPrimary: AppColors.textPrimaryDark,
+        textSecondary: AppColors.textSecondaryDark,
+        border: AppColors.borderDark,
       );
 
   static ThemeData _build({
     required Brightness brightness,
-    required Color scaffoldBg,
-    required Color onBg,
+    required Color background,
     required Color surface,
+    required Color textPrimary,
+    required Color textSecondary,
+    required Color border,
   }) {
     final colorScheme = ColorScheme(
       brightness: brightness,
-      primary: AppColors.gold,
-      onPrimary: Colors.black,
-      secondary: AppColors.gold,
-      onSecondary: Colors.black,
+      primary: AppColors.brand,
+      onPrimary: Colors.white,
+      secondary: AppColors.brand,
+      onSecondary: Colors.white,
       error: AppColors.danger,
       onError: Colors.white,
       surface: surface,
-      onSurface: onBg,
+      onSurface: textPrimary,
       tertiary: AppColors.info,
       onTertiary: Colors.white,
+      outline: border,
     );
 
-    final textTheme = TextTheme(
-      headlineLarge: TextStyle(
-          fontFamily: headingFont, fontSize: 32, color: onBg),
-      headlineMedium: TextStyle(
-          fontFamily: headingFont, fontSize: 26, color: onBg),
-      headlineSmall: TextStyle(
-          fontFamily: headingFont, fontSize: 20, color: onBg),
-      titleLarge: TextStyle(
-          fontFamily: bodyFont,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: onBg),
-      titleMedium: TextStyle(
-          fontFamily: bodyFont,
-          fontSize: 16,
-          fontWeight: FontWeight.w500,
-          color: onBg),
-      bodyLarge: TextStyle(fontFamily: bodyFont, fontSize: 16, color: onBg),
-      bodyMedium: TextStyle(fontFamily: bodyFont, fontSize: 14, color: onBg),
-      bodySmall: TextStyle(
-          fontFamily: bodyFont,
-          fontSize: 12,
-          color: onBg.withValues(alpha: 0.7)),
-      labelLarge: TextStyle(
-          fontFamily: bodyFont,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: onBg),
-    );
+    // One clean geometric sans throughout. Base sizes/weights come from
+    // Plus Jakarta Sans's Material text theme; headings get tighter
+    // letter-spacing, body copy gets more generous line-height, and every
+    // style is coloured from the token set — nothing here is a one-off.
+    final baseTextTheme = GoogleFonts.plusJakartaSansTextTheme();
+    final textTheme = baseTextTheme
+        .copyWith(
+          headlineLarge: baseTextTheme.headlineLarge?.copyWith(
+            fontSize: 32,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.6,
+            height: 1.15,
+            color: textPrimary,
+          ),
+          headlineMedium: baseTextTheme.headlineMedium?.copyWith(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            height: 1.2,
+            color: textPrimary,
+          ),
+          headlineSmall: baseTextTheme.headlineSmall?.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+            height: 1.25,
+            color: textPrimary,
+          ),
+          titleLarge: baseTextTheme.titleLarge?.copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+            color: textPrimary,
+          ),
+          titleMedium: baseTextTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+          bodyLarge: baseTextTheme.bodyLarge?.copyWith(
+            fontSize: 16,
+            height: 1.5,
+            color: textPrimary,
+          ),
+          bodyMedium: baseTextTheme.bodyMedium?.copyWith(
+            fontSize: 14,
+            height: 1.5,
+            color: textSecondary,
+          ),
+          bodySmall: baseTextTheme.bodySmall?.copyWith(
+            fontSize: 12,
+            height: 1.4,
+            color: textSecondary,
+          ),
+          labelLarge: baseTextTheme.labelLarge?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
+          ),
+        )
+        .apply(bodyColor: textPrimary, displayColor: textPrimary);
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: scaffoldBg,
-      fontFamily: bodyFont,
+      scaffoldBackgroundColor: background,
       textTheme: textTheme,
+      splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
-        backgroundColor: scaffoldBg,
-        foregroundColor: onBg,
+        backgroundColor: background,
+        foregroundColor: textPrimary,
         elevation: 0,
-        titleTextStyle: TextStyle(
-          fontFamily: headingFont,
-          fontSize: 22,
-          color: onBg,
-        ),
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: textTheme.headlineSmall,
       ),
       cardTheme: CardThemeData(
         color: surface,
-        elevation: 1,
+        elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 0),
       ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.gold,
-        foregroundColor: Colors.black,
+        backgroundColor: AppColors.brand,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        focusElevation: 0,
+        hoverElevation: 0,
+        highlightElevation: 0,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: onBg.withValues(alpha: 0.15)),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: onBg.withValues(alpha: 0.15)),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.gold, width: 1.5),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
         ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderSide: const BorderSide(color: AppColors.danger),
+        ),
+        labelStyle: textTheme.bodyMedium,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.gold,
-          foregroundColor: Colors.black,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+          backgroundColor: AppColors.brand,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(AppRadius.button),
           ),
-          textStyle: TextStyle(
-            fontFamily: bodyFont,
-            fontWeight: FontWeight.w600,
+          textStyle: textTheme.labelLarge?.copyWith(color: Colors.white),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: textPrimary,
+          side: BorderSide(color: border),
+          minimumSize: const Size.fromHeight(52),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.button),
           ),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.brand,
+          textStyle: textTheme.labelLarge?.copyWith(color: AppColors.brand),
         ),
       ),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: surface,
-        selectedItemColor: AppColors.gold,
-        unselectedItemColor: onBg.withValues(alpha: 0.5),
+        selectedItemColor: AppColors.brand,
+        unselectedItemColor: textSecondary,
         showUnselectedLabels: true,
         type: BottomNavigationBarType.fixed,
+        elevation: 0,
       ),
     );
   }
