@@ -4,6 +4,7 @@ import 'order_provider.dart';
 import 'payment_provider.dart';
 
 class DashboardStats {
+  final int todaysOrdersCount;
   final int thisWeeksShootsCount;
   final int pendingPaymentsCount;
   final double pendingPaymentsTotal;
@@ -11,6 +12,7 @@ class DashboardStats {
   final double thisMonthsRevenue;
 
   const DashboardStats({
+    required this.todaysOrdersCount,
     required this.thisWeeksShootsCount,
     required this.pendingPaymentsCount,
     required this.pendingPaymentsTotal,
@@ -24,6 +26,9 @@ DateTime _startOfWeek(DateTime d) {
   return day.subtract(Duration(days: day.weekday - 1)); // Monday start
 }
 
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
 /// Recomputes fresh every time it's watched/read, per spec ("compute and
 /// display live counts from Hive data each time the screen loads").
 final dashboardStatsProvider = Provider<DashboardStats>((ref) {
@@ -33,6 +38,8 @@ final dashboardStatsProvider = Provider<DashboardStats>((ref) {
   final now = DateTime.now();
   final weekStart = _startOfWeek(now);
   final weekEnd = weekStart.add(const Duration(days: 7));
+
+  final todaysOrders = orders.where((o) => _sameDay(o.eventDate, now)).length;
 
   final thisWeeksShoots = orders.where((o) {
     return !o.eventDate.isBefore(weekStart) && o.eventDate.isBefore(weekEnd);
@@ -57,6 +64,7 @@ final dashboardStatsProvider = Provider<DashboardStats>((ref) {
       .fold(0.0, (sum, p) => sum + p.amount);
 
   return DashboardStats(
+    todaysOrdersCount: todaysOrders,
     thisWeeksShootsCount: thisWeeksShoots,
     pendingPaymentsCount: pendingOrders.length,
     pendingPaymentsTotal: pendingTotal,

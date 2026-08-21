@@ -1,35 +1,22 @@
 import 'package:appflowy_board/appflowy_board.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/order.dart';
+import '../../providers/category_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/format.dart';
+import '../../utils/pipeline_status.dart';
+import '../../widgets/common/app_status_badge.dart';
 
 // NOTE: appflowy_board's public API has shifted slightly across versions.
 // This screen is written against the commonly-documented surface
 // (AppFlowyBoardController / AppFlowyGroupData / AppFlowyGroupItem /
-// AppFlowyBoardCardBuilder). If `flutter pub get` resolves a version with
-// renamed members, adjust the few call sites below — the pipeline logic
-// itself (Hive read/write) does not depend on the board package.
+// AppFlowyBoardCardBuilder). The pipeline logic itself (Hive read/write) does
+// not depend on the board package.
 
 const List<PipelineStatus> _columns = PipelineStatusX.ordered;
-
-String _stageLabel(PipelineStatus s) {
-  switch (s) {
-    case PipelineStatus.booked:
-      return 'Booked';
-    case PipelineStatus.shootDone:
-      return 'Shoot Done';
-    case PipelineStatus.editing:
-      return 'Editing';
-    case PipelineStatus.ready:
-      return 'Ready';
-    case PipelineStatus.delivered:
-      return 'Delivered';
-  }
-}
 
 class _OrderItem extends AppFlowyGroupItem {
   final Order order;
@@ -52,25 +39,27 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = AppFlowyBoardController(
-      onMoveGroupItem: (groupId, fromIndex, toIndex) {
-        // Reordering within a column — no status change needed, Hive order
-        // of insertion doesn't matter for this prototype.
-      },
-      onMoveGroupItemToGroup: (fromGroupId, fromIndex, toGroupId, toIndex) {
-        final newStatus = _columns.firstWhere(
-          (s) => s.name == toGroupId,
-          orElse: () => PipelineStatus.booked,
-        );
-        final group = _controller.getGroupController(fromGroupId);
-        final item = group?.items[fromIndex];
-        if (item is _OrderItem) {
-          ref.read(orderProvider.notifier).updateStatus(item.order.id, newStatus);
-        }
-      },
-    );
+    _controller = _buildController();
     _rebuildGroups();
   }
+
+  AppFlowyBoardController _buildController() => AppFlowyBoardController(
+        onMoveGroupItem: (groupId, fromIndex, toIndex) {
+          // Reorder within a column — no status change needed.
+        },
+        onMoveGroupItemToGroup: (fromGroupId, fromIndex, toGroupId, toIndex) {
+          final newStatus = _columns.firstWhere(
+            (s) => s.name == toGroupId,
+            orElse: () => PipelineStatus.booked,
+          );
+          final group = _controller.getGroupController(fromGroupId);
+          final item = group?.items[fromIndex];
+          if (item is _OrderItem) {
+            // Pipeline → Hive: status update persists immediately.
+            ref.read(orderProvider.notifier).updateStatus(item.order.id, newStatus);
+          }
+        },
+      );
 
   void _rebuildGroups() {
     final orders = ref.read(orderProvider);
@@ -82,7 +71,7 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
       _controller.addGroup(
         AppFlowyGroupData(
           id: status.name,
-          name: _stageLabel(status),
+          name: status.label,
           items: items,
         ),
       );
@@ -94,58 +83,63 @@ class _PipelineScreenState extends ConsumerState<PipelineScreen> {
     // Re-sync board groups whenever the underlying Hive data changes.
     ref.listen(orderProvider, (prev, next) {
       setState(() {
-        _controller = AppFlowyBoardController(
-          onMoveGroupItemToGroup: (fromGroupId, fromIndex, toGroupId, toIndex) {
-            final newStatus = _columns.firstWhere(
-              (s) => s.name == toGroupId,
-              orElse: () => PipelineStatus.booked,
-            );
-            final group = _controller.getGroupController(fromGroupId);
-            final item = group?.items[fromIndex];
-            if (item is _OrderItem) {
-              ref
-                  .read(orderProvider.notifier)
-                  .updateStatus(item.order.id, newStatus);
-            }
-          },
-        );
+        _controller = _buildController();
         _rebuildGroups();
       });
     });
 
-    return SafeArea(
-      child: AppFlowyBoard(
-        controller: _controller,
-        groupConstraints: const BoxConstraints.tightFor(width: 260),
-        cardBuilder: (context, group, item) {
-          if (item is! _OrderItem) return const SizedBox.shrink();
-          return AppFlowyGroupCard(
-            key: ValueKey(item.id),
-            child: _PipelineCard(order: item.order),
-          );
-        },
-        headerBuilder: (context, group) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          child: Row(
-            children: [
-              Text(group.headerData.groupName,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontSize: 15)),
-              const SizedBox(width: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.gold.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pipeline')),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: AppFlowyBoard(
+            controller: _controller,
+            groupConstraints: const BoxConstraints.tightFor(width: 264),
+            cardBuilder: (context, group, item) {
+              if (item is! _OrderItem) return const SizedBox.shrink();
+              return AppFlowyGroupCard(
+                key: ValueKey(item.id),
+                child: _PipelineCard(order: item.order),
+              );
+            },
+            headerBuilder: (context, group) {
+              final status = _columns.firstWhere((s) => s.name == group.headerData.groupId,
+                  orElse: () => PipelineStatus.booked);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration:
+                          BoxDecoration(color: status.color, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(group.headerData.groupName,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontSize: 15)),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('${group.items.length}',
+                          style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.primaryDark,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  ],
                 ),
-                child: Text('${group.items.length}',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.gold)),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -160,7 +154,7 @@ class _PipelineCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final customer = ref.watch(customerProvider.notifier).byId(order.customerId);
-    final dateStr = DateFormat('d MMM yyyy').format(order.eventDate);
+    final categoryNotifier = ref.watch(categoryProvider.notifier);
 
     return GestureDetector(
       onTap: () => _showOrderPopup(context, ref, order, customer?.name ?? 'Unknown'),
@@ -179,7 +173,8 @@ class _PipelineCard extends ConsumerWidget {
               children: [
                 const Icon(Icons.event, size: 13, color: Colors.grey),
                 const SizedBox(width: 4),
-                Text(dateStr, style: Theme.of(context).textTheme.bodySmall),
+                Text(Fmt.dayMonthYear.format(order.eventDate),
+                    style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
             if (order.venue != null && order.venue!.isNotEmpty) ...[
@@ -201,18 +196,8 @@ class _PipelineCard extends ConsumerWidget {
               spacing: 6,
               runSpacing: 4,
               children: order.eventTypes
-                  .map((t) => Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.forEventType(t).withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(t,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.forEventType(t))),
-                      ))
+                  .map((t) => AppStatusBadge(
+                      label: t, color: categoryNotifier.colorFor(t)))
                   .toList(),
             ),
           ],
@@ -226,9 +211,6 @@ class _PipelineCard extends ConsumerWidget {
     final next = order.pipelineStatus.next;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -237,19 +219,17 @@ class _PipelineCard extends ConsumerWidget {
           children: [
             Text(customerName, style: Theme.of(ctx).textTheme.headlineSmall),
             const SizedBox(height: 8),
-            Text(DateFormat('EEEE, d MMM yyyy').format(order.eventDate)),
+            Text(Fmt.fullDate.format(order.eventDate)),
             if (order.venue != null && order.venue!.isNotEmpty)
               Text(order.venue!, style: Theme.of(ctx).textTheme.bodySmall),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              children: order.eventTypes
-                  .map((t) => Chip(
-                        label: Text(t, style: const TextStyle(fontSize: 12)),
-                        backgroundColor:
-                            AppColors.forEventType(t).withValues(alpha: 0.18),
-                      ))
-                  .toList(),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text('Current stage: '),
+                AppStatusBadge(
+                    label: order.pipelineStatus.label,
+                    color: order.pipelineStatus.color),
+              ],
             ),
             const SizedBox(height: 20),
             if (next != null)
@@ -260,7 +240,7 @@ class _PipelineCard extends ConsumerWidget {
                     ref.read(orderProvider.notifier).updateStatus(order.id, next);
                     Navigator.of(ctx).pop();
                   },
-                  child: Text('Move to ${_stageLabel(next)}'),
+                  child: Text('Move to ${next.label}'),
                 ),
               )
             else

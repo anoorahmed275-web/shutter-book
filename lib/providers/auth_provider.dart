@@ -21,6 +21,9 @@ class AuthRepository {
     required String email,
     required String phone,
     required String password,
+    String? businessName,
+    String? address,
+    String? logoPath,
   }) {
     final user = User(
       id: const Uuid().v4(),
@@ -28,6 +31,9 @@ class AuthRepository {
       email: email,
       phone: phone,
       passwordHash: hashPassword(password),
+      businessName: businessName,
+      address: address,
+      logoPath: logoPath,
     );
     _box.put(user.id, user);
     return user;
@@ -62,10 +68,19 @@ class AuthRepository {
   }
 
   void updateProfile(User user,
-      {String? name, String? email, String? phone, String? newPassword}) {
+      {String? name,
+      String? email,
+      String? phone,
+      String? businessName,
+      String? address,
+      String? logoPath,
+      String? newPassword}) {
     if (name != null) user.name = name;
     if (email != null) user.email = email;
     if (phone != null) user.phone = phone;
+    if (businessName != null) user.businessName = businessName;
+    if (address != null) user.address = address;
+    if (logoPath != null) user.logoPath = logoPath;
     if (newPassword != null && newPassword.isNotEmpty) {
       user.passwordHash = hashPassword(newPassword);
     }

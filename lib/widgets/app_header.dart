@@ -1,35 +1,55 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/auth_provider.dart';
+import '../providers/reminder_provider.dart';
 import '../theme/app_colors.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../screens/settings/notifications_screen.dart';
+import 'common/studio_logo.dart';
 
-class AppHeader extends StatelessWidget implements PreferredSizeWidget {
+/// Reusable app header: studio logo + business name on the left, notification
+/// and settings actions on the right. Defined once and reused via MainShell.
+class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   const AppHeader({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final user = ref.watch(currentUserProvider);
+    final reminders = ref.watch(remindersProvider);
+    final businessName = user?.displayBusinessName ?? 'ShutterBook';
+
     return AppBar(
       automaticallyImplyLeading: false,
       titleSpacing: 16,
       title: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: const BoxDecoration(
-              color: AppColors.gold,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.camera_alt_rounded,
-                color: Colors.black, size: 18),
+          StudioLogo(
+            logoPath: user?.logoPath,
+            businessName: user?.businessName,
+            size: 36,
           ),
           const SizedBox(width: 10),
-          Text('ShutterBook',
-              style: textTheme.headlineSmall?.copyWith(fontSize: 20)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  businessName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
+                ),
+                Text('Studio Manager', style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
         ],
       ),
       actions: [
+        _NotificationButton(count: reminders.length),
         IconButton(
           icon: const Icon(Icons.settings_outlined),
           tooltip: 'Settings',
@@ -51,4 +71,46 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+class _NotificationButton extends StatelessWidget {
+  final int count;
+  const _NotificationButton({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        IconButton(
+          icon: const Icon(Icons.notifications_outlined),
+          tooltip: 'Notifications',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+          ),
+        ),
+        if (count > 0)
+          Positioned(
+            right: 8,
+            top: 8,
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: AppColors.danger,
+                shape: BoxShape.circle,
+              ),
+              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+              child: Text(
+                '$count',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
+// Smoke tests for ShutterBook. These validate pure logic that does not require
+// Hive to be initialised (Hive-backed widgets need a temp dir + adapters, which
+// is out of scope for a fast unit test here).
 
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shutterbook/app.dart';
+import 'package:shutterbook/models/order.dart';
+import 'package:shutterbook/utils/pipeline_status.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const ProviderScope(child: ShutterBookApp()));
+  test('Order.balance = total - advance', () {
+    final order = Order(
+      id: '1',
+      customerId: 'c1',
+      eventTypes: const ['Wedding'],
+      totalAmount: 10000,
+      advanceAmount: 2000,
+    );
+    expect(order.balance, 8000);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('PipelineStatus.next advances through the ordered stages', () {
+    expect(PipelineStatus.booked.next, PipelineStatus.shootDone);
+    expect(PipelineStatus.ready.next, PipelineStatus.delivered);
+    expect(PipelineStatus.delivered.next, isNull);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('PipelineStatus has a human label for every stage', () {
+    for (final s in PipelineStatusX.ordered) {
+      expect(s.label, isNotEmpty);
+    }
   });
 }

@@ -1,11 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/customer.dart';
-import '../../models/event_types.dart';
+import '../../providers/category_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../utils/format.dart';
+import '../../widgets/common/app_button.dart';
+import '../../widgets/common/app_section_title.dart';
+
+/// Opens the New Booking form as a modal bottom sheet, pre-filled with [date].
+/// Reused from the centre FAB (today) and from the Calendar (selected date).
+Future<void> showNewBookingSheet(BuildContext context, DateTime date) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: NewBookingForm(initialDate: date),
+    ),
+  );
+}
 
 class NewBookingForm extends ConsumerStatefulWidget {
   final DateTime initialDate;
@@ -69,21 +85,35 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     });
   }
 
+  void _snack(String msg) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(msg)));
+
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    final existingCount = ref.read(orderProvider).where((o) =>
+  o.eventDate.year == _eventDate.year &&
+  o.eventDate.month == _eventDate.month &&
+  o.eventDate.day == _eventDate.day).length;
+  if (existingCount >= 6) {
+  _snack('Maximum 6 bookings allowed per day');
+  return;
+  	}
     if (_selectedEventTypes.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select at least one event type')),
-      );
+      _snack('Select at least one event type');
+      return;
+    }
+
+    final total = double.tryParse(_totalAmount.text.trim()) ?? 0;
+    final advance = double.tryParse(_advanceAmount.text.trim()) ?? 0;
+    if (advance > total) {
+      _snack('Advance cannot exceed the total amount');
       return;
     }
 
     Customer? customer = _selectedCustomer;
     if (_creatingNewCustomer) {
       if (_newCustomerName.text.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a name for the new customer')),
-        );
+        _snack('Enter a name for the new customer');
         return;
       }
       customer = ref.read(customerProvider.notifier).add(
@@ -93,9 +123,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     }
 
     if (customer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Select or create a customer')),
-      );
+      _snack('Select or create a customer');
       return;
     }
 
@@ -104,21 +132,20 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
           eventTypes: _selectedEventTypes.toList(),
           eventDate: _eventDate,
           venue: _venue.text.trim().isEmpty ? null : _venue.text.trim(),
-          totalAmount: double.tryParse(_totalAmount.text.trim()) ?? 0,
-          advanceAmount: double.tryParse(_advanceAmount.text.trim()) ?? 0,
+          totalAmount: total,
+          advanceAmount: advance,
           notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
           documents: _documents.isEmpty ? null : List.of(_documents),
         );
 
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Booking created')),
-    );
+    _snack('Booking created');
   }
 
   @override
   Widget build(BuildContext context) {
     final customers = ref.watch(customerProvider);
+    final categories = ref.watch(categoryProvider);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -137,20 +164,20 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.withValues(alpha: 0.4),
+                  color: AppColors.textSecondary.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-            Text('New Booking', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 20),
+            Text('New Booking',
+                style: Theme.of(context).textTheme.headlineSmall),
+            AppSpacing.gapLg,
 
             // --- Customer ---
-            Text('Customer', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            const AppSectionTitle('Customer'),
             if (!_creatingNewCustomer) ...[
               DropdownButtonFormField<Customer>(
-                value: _selectedCustomer,
+                initialValue: _selectedCustomer,
                 isExpanded: true,
                 items: customers
                     .map((c) => DropdownMenuItem(
@@ -159,7 +186,8 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                         ))
                     .toList(),
                 onChanged: (c) => setState(() => _selectedCustomer = c),
-                decoration: const InputDecoration(labelText: 'Select existing customer'),
+                decoration:
+                    const InputDecoration(labelText: 'Select existing customer'),
               ),
               const SizedBox(height: 8),
               TextButton.icon(
@@ -187,53 +215,55 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 child: const Text('Choose existing customer instead'),
               ),
             ],
-            const SizedBox(height: 20),
+            AppSpacing.gapLg,
 
-            // --- Event type multi-select chips ---
-            Text('Event Type', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            // --- Event type multi-select chips (from configurable categories) ---
+            const AppSectionTitle('Event Type'),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: EventTypes.all.map((t) {
-                final selected = _selectedEventTypes.contains(t);
-                final color = AppColors.forEventType(t);
+              children: categories.map((cat) {
+                final selected = _selectedEventTypes.contains(cat.name);
                 return FilterChip(
-                  label: Text(t),
+                  label: Text(cat.name),
                   selected: selected,
-                  selectedColor: color.withValues(alpha: 0.25),
-                  checkmarkColor: color,
+                  selectedColor: cat.color.withValues(alpha: 0.25),
+                  checkmarkColor: cat.color,
+                  side: BorderSide(
+                      color: selected ? cat.color : Theme.of(context).colorScheme.outline),
                   onSelected: (v) => setState(() {
-                    v ? _selectedEventTypes.add(t) : _selectedEventTypes.remove(t);
+                    v
+                        ? _selectedEventTypes.add(cat.name)
+                        : _selectedEventTypes.remove(cat.name);
                   }),
                 );
               }).toList(),
             ),
-            const SizedBox(height: 20),
+            AppSpacing.gapLg,
 
             // --- Event date ---
-            Text('Event Date', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            const AppSectionTitle('Event Date'),
             InkWell(
               onTap: _pickDate,
               child: InputDecorator(
                 decoration: const InputDecoration(),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_today, size: 18),
+                    const Icon(Icons.calendar_today,
+                        size: 18, color: AppColors.primary),
                     const SizedBox(width: 10),
-                    Text(DateFormat('EEEE, d MMM yyyy').format(_eventDate)),
+                    Text(Fmt.fullDate.format(_eventDate)),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            AppSpacing.gapLg,
 
             TextFormField(
               controller: _venue,
               decoration: const InputDecoration(labelText: 'Venue / Location'),
             ),
-            const SizedBox(height: 16),
+            AppSpacing.gapLg,
 
             Row(
               children: [
@@ -242,10 +272,13 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                     controller: _totalAmount,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Total Amount (₹)'),
+                    decoration:
+                        const InputDecoration(labelText: 'Total Amount (₹)'),
                     validator: (v) => (v == null || v.trim().isEmpty)
-                        ? 'This field is required'
-                        : null,
+                        ? 'Required'
+                        : (double.tryParse(v.trim()) == null
+                            ? 'Invalid amount'
+                            : null),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -254,22 +287,22 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                     controller: _advanceAmount,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Advance Amount (₹)'),
+                    decoration:
+                        const InputDecoration(labelText: 'Advance Amount (₹)'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            AppSpacing.gapLg,
 
             TextFormField(
               controller: _notes,
               maxLines: 3,
               decoration: const InputDecoration(labelText: 'Notes'),
             ),
-            const SizedBox(height: 16),
+            AppSpacing.gapLg,
 
-            Text('Documents', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
+            const AppSectionTitle('Documents / Reference'),
             Row(
               children: [
                 Expanded(
@@ -281,7 +314,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(Icons.add_circle, color: AppColors.gold),
+                  icon: const Icon(Icons.add_circle, color: AppColors.primary),
                   onPressed: _addDocumentRef,
                 ),
               ],
@@ -293,18 +326,14 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 children: _documents
                     .map((d) => Chip(
                           label: Text(d),
-                          onDeleted: () => setState(() => _documents.remove(d)),
+                          onDeleted: () =>
+                              setState(() => _documents.remove(d)),
                         ))
                     .toList(),
               ),
             const SizedBox(height: 28),
 
-            ElevatedButton(
-              onPressed: _submit,
-              child: const SizedBox(
-                  width: double.infinity,
-                  child: Text('Save', textAlign: TextAlign.center)),
-            ),
+            AppButton(label: 'Save Booking', icon: Icons.check, onPressed: _submit),
           ],
         ),
       ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
+import '../../theme/app_spacing.dart';
+import '../../widgets/common/app_button.dart';
+import '../../widgets/common/app_section_title.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -12,7 +15,9 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _businessName = TextEditingController();
   final _name = TextEditingController();
+  final _address = TextEditingController();
   final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
@@ -21,7 +26,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
+    _businessName.dispose();
     _name.dispose();
+    _address.dispose();
     _email.dispose();
     _phone.dispose();
     _password.dispose();
@@ -34,15 +41,23 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final repo = ref.read(authRepositoryProvider);
     if (repo.findByEmail(_email.text) != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('An account with this email already exists')),
+        const SnackBar(
+            content: Text('An account with this email already exists')),
       );
       return;
     }
     repo.register(
-      name: _name.text.trim(),
+      name: _name.text.trim().isEmpty
+          ? _businessName.text.trim()
+          : _name.text.trim(),
       email: _email.text.trim(),
       phone: _phone.text.trim(),
       password: _password.text,
+      businessName: _businessName.text.trim(),
+      address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Account created — please log in')),
     );
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -52,43 +67,54 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(title: const Text('Register')),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: Form(
             key: _formKey,
             child: ListView(
               children: [
-                const SizedBox(height: 24),
-                Text('Create your account',
-                    style: Theme.of(context).textTheme.headlineMedium),
-                const SizedBox(height: 24),
-                _field(_name, 'Name', keyboardType: TextInputType.name),
-                const SizedBox(height: 14),
-                _field(_email, 'Email', keyboardType: TextInputType.emailAddress),
-                const SizedBox(height: 14),
+                const SizedBox(height: 8),
+                Text('Set up your studio',
+                    style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 4),
+                Text('This information appears in your app header.',
+                    style: Theme.of(context).textTheme.bodySmall),
+                AppSpacing.gapLg,
+                const AppSectionTitle('Business details'),
+                _field(_businessName, 'Business / Studio Name',
+                    keyboardType: TextInputType.text),
+                AppSpacing.gapMd,
+                _field(_address, 'Address',
+                    keyboardType: TextInputType.streetAddress,
+                    optional: true,
+                    maxLines: 2),
+                AppSpacing.gapMd,
+                _field(_name, 'Owner Name',
+                    keyboardType: TextInputType.name, optional: true),
+                AppSpacing.gapLg,
+                const AppSectionTitle('Account'),
+                _field(_email, 'Email',
+                    keyboardType: TextInputType.emailAddress),
+                AppSpacing.gapMd,
                 _field(_phone, 'Phone', keyboardType: TextInputType.phone),
-                const SizedBox(height: 14),
+                AppSpacing.gapMd,
                 _field(_password, 'Password', obscure: true),
-                const SizedBox(height: 14),
+                AppSpacing.gapMd,
                 _field(_confirm, 'Confirm Password', obscure: true,
                     validator: (v) {
                   if (v != _password.text) return 'Passwords do not match';
                   return null;
                 }),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: _submit,
-                  child: const SizedBox(
-                      width: double.infinity,
-                      child: Text('Register', textAlign: TextAlign.center)),
-                ),
-                const SizedBox(height: 12),
+                AppSpacing.gapXl,
+                AppButton(label: 'Register', onPressed: _submit),
+                AppSpacing.gapMd,
                 TextButton(
                   onPressed: () => Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => const LoginScreen()),
                   ),
-                  child: const Text("Already have an account? Login"),
+                  child: const Text('Already have an account? Login'),
                 ),
               ],
             ),
@@ -103,14 +129,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     String label, {
     TextInputType? keyboardType,
     bool obscure = false,
+    bool optional = false,
+    int maxLines = 1,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       obscureText: obscure && _obscure,
+      maxLines: obscure ? 1 : maxLines,
       decoration: InputDecoration(
-        labelText: label,
+        labelText: optional ? '$label (optional)' : label,
         suffixIcon: obscure
             ? IconButton(
                 icon: Icon(_obscure
@@ -121,7 +150,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             : null,
       ),
       validator: validator ??
-          (v) => (v == null || v.trim().isEmpty)
+          (v) => (!optional && (v == null || v.trim().isEmpty))
               ? 'This field is required'
               : null,
     );

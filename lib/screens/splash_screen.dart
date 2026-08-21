@@ -20,7 +20,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   }
 
   Future<void> _route() async {
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
     final activeUserId = ref.read(sessionProvider);
     Navigator.of(context).pushReplacement(
@@ -34,25 +34,30 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AppColors.darkBg,
+      backgroundColor: AppColors.primary,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircleAvatar(
-              radius: 36,
-              backgroundColor: AppColors.gold,
+              radius: 40,
+              backgroundColor: AppColors.white,
               child: Icon(Icons.camera_alt_rounded,
-                  color: Colors.black, size: 36),
+                  color: AppColors.primary, size: 40),
             ),
-            SizedBox(height: 16),
+            SizedBox(height: 18),
             Text(
               'ShutterBook',
               style: TextStyle(
                 fontFamily: 'DMSerifDisplay',
-                fontSize: 28,
-                color: Color(0xFFF2EDE6),
+                fontSize: 30,
+                color: AppColors.white,
               ),
+            ),
+            SizedBox(height: 6),
+            Text(
+              'Photography Studio Manager',
+              style: TextStyle(color: AppColors.primaryLight, fontSize: 13),
             ),
           ],
         ),
