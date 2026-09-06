@@ -19,7 +19,7 @@ void main() {
   });
 
   test('PipelineStatus.next advances through the ordered stages', () {
-    expect(PipelineStatus.booked.next, PipelineStatus.shootDone);
+    expect(PipelineStatus.booked.next, PipelineStatus.ready);
     expect(PipelineStatus.ready.next, PipelineStatus.delivered);
     expect(PipelineStatus.delivered.next, isNull);
   });

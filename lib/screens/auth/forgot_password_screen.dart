@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import 'login_screen.dart';
 
@@ -21,7 +21,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _otp = TextEditingController();
   final _newPassword = TextEditingController();
   final _confirm = TextEditingController();
-  User? _user;
+  bool _busy = false;
   String? _error;
 
   @override
@@ -33,32 +33,39 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _submitEmail() {
-    final repo = ref.read(authRepositoryProvider);
-    final user = repo.findByEmail(_email.text.trim());
-    if (user == null) {
-      setState(() => _error = 'No account found with this email');
-      return;
+  Future<void> _submitEmail() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      // Backend issues an OTP and never reveals whether the email exists.
+      await ref.read(authRepositoryProvider).forgotPassword(_email.text.trim());
+      if (mounted) {
+        setState(() {
+          _error = null;
+          _step = _Step.otp;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Network error. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    setState(() {
-      _user = user;
-      _error = null;
-      _step = _Step.otp;
-    });
   }
 
   void _submitOtp() {
-    if (_otp.text.trim() != kPrototypeOtp) {
-      setState(() => _error = 'Incorrect OTP. Try again.');
+    if (_otp.text.trim().isEmpty) {
+      setState(() => _error = 'Enter the code sent to your email');
       return;
     }
+    // The code is verified when the reset is submitted (it is single-use).
     setState(() {
       _error = null;
       _step = _Step.newPassword;
     });
   }
 
-  void _submitNewPassword() {
+  Future<void> _submitNewPassword() async {
+    if (_busy) return;
     if (_newPassword.text.isEmpty) {
       setState(() => _error = 'This field is required');
       return;
@@ -67,10 +74,27 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       setState(() => _error = 'Passwords do not match');
       return;
     }
-    ref.read(authRepositoryProvider).resetPassword(_user!, _newPassword.text);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+    setState(() => _busy = true);
+    try {
+      await ref.read(authRepositoryProvider).resetPassword(
+            _email.text.trim(),
+            _otp.text.trim(),
+            _newPassword.text,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated — please log in')),
+      );
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Network error. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -119,7 +143,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         Text('Enter OTP', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Text(
-          "Enter the 6-digit code sent to ${_user?.email ?? ''}",
+          "Enter the 6-digit code sent to ${_email.text.trim()}",
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 4),

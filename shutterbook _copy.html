@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ShutterBook — Studio Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     ShutterBook — HTML/CSS recreation of the Flutter UI.
+     Design tokens mirror UI_SPEC.md (lib/theme/*).
+     Brand: Purple + White. Fonts: DM Serif Display + DM Sans.
+     ========================================================= */
+  :root{
+    /* brand */
+    --primary:#6C4AB6; --primary-dark:#4B2E83; --primary-light:#EEE8FA; --white:#FFFFFF;
+    /* light surfaces */
+    --bg:#F7F6FA; --surface:#FFFFFF; --text:#1F1B24; --text-2:#6F6878; --border:#E7E2EF;
+    /* semantic */
+    --success:#2EAF62; --danger:#D64545; --warning:#E5A928; --info:#4285D4;
+    --whatsapp:#25D366; --ready:#9C5FC9;
+    /* shadows */
+    --card-shadow:0 5px 14px rgba(75,46,131,.05);
+    --hero-shadow:0 10px 20px rgba(75,46,131,.30);
+    /* radius */
+    --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-pill:999px;
+    /* spacing */
+    --xs:4px; --sm:8px; --md:12px; --lg:16px; --xl:24px; --xxl:32px;
+    /* type */
+    --serif:'DM Serif Display',Georgia,'Times New Roman',serif;
+    --sans:'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#141019; --surface:#20182B; --text:#F3F0F7; --text-2:#B6AEC4;
+    --border:rgba(243,240,247,.16); --primary-light:#2A2140;
+    --card-shadow:none; --hero-shadow:0 10px 20px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);background:#e9e6ef;color:var(--text);-webkit-font-smoothing:antialiased}
+  html[data-theme="dark"] body{background:#0c0910}
+  button{font-family:inherit}
+
+  /* ===== Phone frame — mobile-first, centered on desktop (no stretch) ===== */
+  .app{
+    max-width:440px;margin:0 auto;min-height:100vh;background:var(--bg);
+    display:flex;flex-direction:column;position:relative;overflow:hidden;
+  }
+  @media(min-width:480px){
+    .app{min-height:calc(100vh - 36px);height:calc(100vh - 36px);margin:18px auto;border-radius:30px;
+      box-shadow:0 20px 60px rgba(31,27,36,.25);border:1px solid var(--border)}
+  }
+
+  /* ===== Shared app header (surface, elevation 0) ===== */
+  .appbar{
+    background:var(--surface);color:var(--text);
+    display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;
+    border-bottom:1px solid transparent;position:sticky;top:0;z-index:20;
+    transition:box-shadow .2s,border-color .2s;
+  }
+  .appbar.scrolled{box-shadow:0 1px 0 rgba(0,0,0,.04);border-color:var(--border)}
+  .studio-logo{
+    width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;
+    display:grid;place-items:center;font-weight:700;font-size:16px;flex-shrink:0;overflow:hidden;
+  }
+  .appbar .biz{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.15}
+  .appbar .biz .name{font-size:16px;font-weight:600;color:var(--text)}
+  .appbar .biz .sub{font-size:12px;color:var(--text-2)}
+  .appbar-actions{display:flex;align-items:center}
+  .ab-btn{background:none;border:none;color:var(--text-2);cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;position:relative;transition:background .15s}
+  .ab-btn:hover{background:var(--primary-light)}
+  .ab-btn svg{width:22px;height:22px}
+  .ab-badge{position:absolute;top:6px;right:6px;min-width:16px;height:16px;padding:0 3px;background:var(--danger);color:#fff;border-radius:999px;font-size:9px;font-weight:700;display:grid;place-items:center}
+
+  /* ===== Content scroll region ===== */
+  .content{flex:1;overflow-y:auto;padding-bottom:88px}
+  .content::-webkit-scrollbar{width:0}
+  .page{display:none}
+  .page.active{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+  /* ===== Overlay pushed pages (full-screen, cover chrome; own sub-appbar) ===== */
+  .ovl{position:absolute;inset:0;z-index:40;background:var(--bg)}
+  .ovl.active{display:flex;flex-direction:column;animation:slidein .22s ease}
+  @keyframes slidein{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+  .subbar{display:flex;align-items:center;gap:6px;padding:8px 8px 8px 6px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+  .subbar .back{background:none;border:none;color:var(--text);cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+  .subbar .back:hover{background:var(--primary-light)}
+  .subbar .back svg{width:24px;height:24px}
+  .subbar .stitle{font-family:var(--serif);font-size:22px;color:var(--text)}
+  .op-body{flex:1;overflow-y:auto}
+  .op-body::-webkit-scrollbar{width:0}
+
+  /* ===== Typography helpers (mirror TextTheme) ===== */
+  .headline-md{font-family:var(--serif);font-size:26px;font-weight:400;color:var(--text);line-height:1.1}
+  .headline-sm{font-family:var(--serif);font-size:20px;font-weight:400;color:var(--text)}
+  .title-lg{font-size:18px;font-weight:700}
+  .title-md{font-size:16px;font-weight:600}
+  .body-md{font-size:14px;color:var(--text)}
+  .body-sm{font-size:12px;color:var(--text-2)}
+  .section-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px}
+
+  .screen-pad{padding:12px 16px 8px}
+  .list-pad{padding:4px 16px 20px}
+  .page-pad{padding:20px}
+
+  /* ===== Cards (radius 16, outline, soft shadow) ===== */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow)}
+
+  /* ===== Dashboard ===== */
+  .highlight{background:var(--primary);border-radius:16px;padding:18px;display:flex;align-items:center;gap:16px;cursor:pointer;margin-bottom:12px}
+  .highlight .circ{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;flex-shrink:0}
+  .highlight .circ svg{width:26px;height:26px;color:#fff}
+  .highlight .h-label{color:var(--primary-light);font-size:13px}
+  .highlight .h-value{color:#fff;font-size:26px;font-weight:700;margin:2px 0}
+  .highlight .h-sup{color:var(--primary-light);font-size:12px}
+  .highlight .chev{margin-left:auto;color:var(--primary-light)}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;cursor:pointer;display:flex;flex-direction:column;min-height:118px;transition:transform .12s}
+  .stat:active{transform:scale(.98)}
+  .stat .circ{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;margin-bottom:auto}
+  .stat .circ svg{width:20px;height:20px}
+  .stat .s-value{font-size:18px;font-weight:700;margin-top:12px}
+  .stat .s-label{font-size:12px;color:var(--text-2);line-height:1.3;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* ===== Status badge (radius 8, 11px w600) ===== */
+  .badge{display:inline-block;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.2}
+
+  /* ===== Search bar + filter ===== */
+  .searchrow{display:flex;gap:10px;align-items:stretch}
+  .search{flex:1;position:relative}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--text-2)}
+  .search input{width:100%;padding:12px 12px 12px 38px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:14px;font-family:inherit}
+  .search input:focus{outline:none;border-color:var(--primary);border-width:1.5px}
+  .filter-btn{background:var(--primary-light);color:var(--primary);border:none;border-radius:12px;width:46px;display:grid;place-items:center;cursor:pointer}
+  .filter-btn.active{background:var(--primary);color:#fff}
+  .filter-btn svg{width:22px;height:22px}
+  .clear-filters{background:none;border:none;color:var(--primary);font-size:13px;font-weight:600;cursor:pointer;padding:8px 16px;display:inline-flex;align-items:center;gap:5px}
+
+  /* ===== Order card ===== */
+  .order{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);padding:16px;margin-bottom:12px;display:flex;gap:12px;cursor:pointer}
+  .order .left{flex:1;min-width:0}
+  .order .cust-name{font-size:16px;font-weight:700;color:var(--text)}
+  .order .cust-phone{font-size:12px;color:var(--text-2);margin-top:1px}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .venue{display:flex;align-items:center;gap:4px;margin-top:8px;font-size:12px;color:var(--text-2);min-width:0}
+  .venue svg{width:14px;height:14px;flex-shrink:0}
+  .venue span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .order .right{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex-shrink:0}
+  .order .date{font-size:12px;color:var(--text-2);margin-bottom:8px}
+  .amt-line{display:flex;align-items:baseline;gap:4px;font-size:14px}
+  .amt-line .k{font-size:12px;color:var(--text-2)}
+  .amt-line .v{font-weight:700}
+  .btn-pay{margin-top:10px;background:var(--success);color:#fff;border:none;border-radius:12px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+  .btn-pay svg{width:16px;height:16px}
+
+  /* ===== Empty state ===== */
+  .empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:60px 24px}
+  .empty .circ{width:80px;height:80px;border-radius:50%;background:var(--primary-light);display:grid;place-items:center;margin-bottom:16px}
+  .empty .circ svg{width:40px;height:40px;color:var(--primary)}
+  .empty .e-title{font-size:16px;font-weight:600;color:var(--text)}
+  .empty .e-msg{font-size:12px;color:var(--text-2);margin-top:8px;max-width:240px}
+
+  /* ===== Customer card ===== */
+  .cust{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);padding:16px;margin-bottom:12px}
+  .cust .head{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+  .cust .head .info{flex:1;min-width:0}
+  .cust .head .expand{color:var(--text-2)}
+  .cust .head .expand svg{width:22px;height:22px}
+  .divider{height:1px;background:var(--border);margin:16px 0 6px}
+  .amount-row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:14px}
+  .amount-row .v{font-weight:700}
+  .btn-full{width:100%;margin-top:10px;background:var(--primary);color:#fff;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn-full svg{width:18px;height:18px}
+  .order-row{margin-top:10px;padding:12px;border-radius:10px;background:color-mix(in srgb,var(--primary-light) 55%,transparent)}
+  .order-row .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .order-row .tag{font-size:12px}
+  .btn-outline{width:100%;margin-top:8px;background:transparent;color:var(--primary);border:1.4px solid var(--primary);border-radius:12px;padding:10px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+  .btn-outline svg{width:16px;height:16px}
+
+  /* ===== Order detail — gradient hero ===== */
+  .od-hero{border-radius:24px;padding:20px;color:#fff;background:linear-gradient(135deg,var(--primary),var(--primary-dark));box-shadow:var(--hero-shadow);margin-bottom:16px}
+  .od-hero .top{display:flex;align-items:flex-start;gap:14px}
+  .od-hero .av{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-size:18px;font-weight:700;color:#fff;flex-shrink:0}
+  .od-hero .nm{font-size:20px;font-weight:700}
+  .od-hero .ph{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.7);font-size:13px;margin-top:2px}
+  .od-hero .ph svg{width:14px;height:14px}
+  .od-hero .oc{color:rgba(255,255,255,.7);font-size:12px;margin-top:2px}
+  .od-hero .tbv{font-size:12px;font-weight:600;letter-spacing:1.2px;color:rgba(255,255,255,.75);margin-top:18px}
+  .od-hero .total{font-size:30px;font-weight:800;margin-top:4px}
+  .od-hero hr{border:none;border-top:1px solid rgba(255,255,255,.25);margin:14px 0}
+  .od-metrics{display:flex}
+  .od-metrics>div{flex:1}
+  .od-metrics .m-label{font-size:12px;color:rgba(255,255,255,.75)}
+  .od-metrics .m-value{font-size:18px;font-weight:700;margin-top:2px}
+  /* order detail expandable tile */
+  .od-tile{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);margin-bottom:12px;overflow:hidden}
+  .od-tile .th{padding:16px;cursor:pointer}
+  .od-tile .th .r1{display:flex;align-items:center;gap:6px}
+  .od-tile .th .types{flex:1;min-width:0;font-size:16px;font-weight:600}
+  .od-tile .th .dt{font-size:12px;color:var(--text-2)}
+  .od-tile .th .chev{color:var(--text-2);display:flex}
+  .od-tile .th .chev svg{width:22px;height:22px}
+  .od-body{padding:0 16px 16px}
+  .pmt-line{display:flex;align-items:center;gap:8px;padding:5px 0}
+  .pmt-line svg{width:16px;height:16px;color:var(--success);flex-shrink:0}
+  .pmt-line .pinfo{flex:1;min-width:0}
+  .pmt-line .plabel{font-size:14px}
+  .pmt-line .pdate{font-size:12px;color:var(--text-2)}
+  .pmt-line .pamt{font-size:14px;font-weight:700}
+  .summary-box{background:var(--primary-light);border-radius:12px;padding:12px;margin-top:6px}
+  .od-actions{display:flex;gap:10px;margin-top:10px}
+  .od-actions .btn-outline{margin-top:0;flex:1}
+  .wa-btn{background:var(--whatsapp);color:#fff;border:none;border-radius:12px;padding:12px;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+  .wa-btn svg{width:22px;height:22px}
+
+  /* ===== Calendar ===== */
+  .cal-head{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px}
+  .cal-nav{background:none;border:none;color:var(--text);cursor:pointer;width:40px;height:40px;border-radius:50%;display:grid;place-items:center}
+  .cal-nav:hover{background:var(--primary-light)}
+  .cal-nav svg{width:24px;height:24px}
+  .cal-title{font-size:16px;font-weight:600;padding:4px 8px}
+  .cal-wrap{padding:0 12px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .cal-dow{text-align:center;font-size:12px;font-weight:600;color:var(--text-2);padding:6px 0}
+  .cal-cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;padding-top:6px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;position:relative;border:1.5px solid transparent}
+  .cal-cell.other{opacity:.35}
+  .cal-cell:hover{background:var(--primary-light)}
+  .cal-cell.today{background:var(--primary);color:#fff}
+  .cal-cell.selected{border-color:var(--primary)}
+  .cal-cell.today.selected{border-color:#fff}
+  .cal-dots{display:flex;gap:2px;margin-top:3px;flex-wrap:wrap;justify-content:center;max-width:36px}
+  .cal-dots i{width:5px;height:5px;border-radius:50%;display:block}
+  .cal-divider{height:1px;background:var(--border);margin:12px 0 0}
+  .cal-dayhead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px}
+  .cal-dayhead .d{font-size:16px;font-weight:600}
+  /* day event card w/ accent stripe */
+  .day-card{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden;cursor:pointer}
+  .day-card .stripe{width:5px;flex-shrink:0}
+  .day-card .dc{flex:1;min-width:0;padding:14px}
+  .day-card .dc-time{font-size:12px;font-weight:600}
+  .day-card .dc-types{font-size:16px;font-weight:600;margin-top:2px}
+  .day-card .dc-cust{font-size:14px;color:var(--text)}
+  .day-card .dc-venue{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;color:var(--text-2);min-width:0}
+  .day-card .dc-venue svg{width:14px;height:14px;flex-shrink:0}
+  .day-card .dc-venue span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .day-card .dc-badge{margin-top:8px}
+
+  /* ===== Pipeline board ===== */
+  .board{display:flex;gap:14px;overflow-x:auto;padding:8px 16px 16px;scroll-snap-type:x proximity}
+  .board::-webkit-scrollbar{height:6px}
+  .board::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+  .col{width:264px;flex-shrink:0;scroll-snap-align:start}
+  .col-head{display:flex;align-items:center;gap:8px;padding:10px 12px}
+  .col-head .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .col-head .cname{font-size:15px;font-weight:600}
+  .col-head .count{background:var(--primary-light);color:var(--primary-dark);font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px}
+  .col-body{min-height:60px;border-radius:12px;padding:2px;transition:background .15s}
+  .col-body.drop{background:var(--primary-light);outline:2px dashed var(--primary);outline-offset:-2px}
+  .kcard{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--card-shadow);padding:12px;margin-bottom:10px;cursor:grab}
+  .kcard:active{cursor:grabbing}
+  .kcard.dragging{opacity:.35}
+  .kcard .kname{font-size:14px;font-weight:600}
+  .kmeta{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;color:var(--text-2)}
+  .kmeta svg{width:13px;height:13px;flex-shrink:0;color:#9aa}
+  .kcard .badges{margin-top:8px;gap:6px}
+
+  /* ===== Settings list ===== */
+  .set-section{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--text-2);padding:16px 16px 4px}
+  .settile{display:flex;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;background:none;border:none;width:100%;text-align:left;color:var(--text)}
+  .settile:hover{background:var(--primary-light)}
+  .settile .lead{width:40px;height:40px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:grid;place-items:center;flex-shrink:0}
+  .settile .lead svg{width:20px;height:20px}
+  .settile.hl .lead{background:var(--primary);color:#fff}
+  .settile .stx{flex:1;min-width:0}
+  .settile .stt{font-size:15px;font-weight:500}
+  .settile.hl .stt{font-weight:700}
+  .settile .sts{font-size:12px;color:var(--text-2);margin-top:1px}
+  .settile .chev{color:var(--text-2);display:flex}
+  .settile .chev svg{width:20px;height:20px}
+  .settile.danger{color:var(--danger)}
+  .settile.danger .lead{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+  .set-divider{height:1px;background:var(--border);margin:16px 0}
+
+  /* ===== Upgrade Pro ===== */
+  .pro-hero{border-radius:20px;padding:24px;text-align:center;color:#fff;background:linear-gradient(135deg,var(--primary),var(--primary-dark))}
+  .pro-hero .av{width:64px;height:64px;border-radius:50%;background:#fff;color:var(--primary);display:grid;place-items:center;margin:0 auto}
+  .pro-hero .av svg{width:34px;height:34px}
+  .pro-hero .t{font-size:24px;font-weight:700;margin-top:12px}
+  .pro-hero .s{color:var(--primary-light);margin-top:4px}
+  .benefit{display:flex;align-items:flex-start;gap:14px;padding:8px 0}
+  .benefit .av{width:40px;height:40px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:grid;place-items:center;flex-shrink:0}
+  .benefit .av svg{width:20px;height:20px}
+  .benefit .bt{font-size:16px;font-weight:600}
+  .benefit .bd{font-size:12px;color:var(--text-2);margin-top:1px}
+
+  /* ===== Notifications ===== */
+  .notif-banner{background:var(--primary);border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;color:#fff}
+  .notif-banner .av{width:44px;height:44px;border-radius:50%;background:#fff;color:var(--primary);display:grid;place-items:center;flex-shrink:0}
+  .notif-banner .av svg{width:22px;height:22px}
+  .notif-banner .nt{font-size:16px;font-weight:700}
+  .notif-banner .ns{color:var(--primary-light);font-size:13px;margin-top:1px}
+  .reminder{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border)}
+  .reminder:last-child{border-bottom:none}
+  .reminder .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+  .reminder .av svg{width:20px;height:20px}
+  .reminder .rinfo{flex:1;min-width:0}
+  .reminder .rt{font-size:14px;font-weight:500}
+  .reminder .rs{font-size:12px;color:var(--text-2)}
+  .reminder .rd{font-size:12px;color:var(--text-2);flex-shrink:0}
+
+  /* ===== Category config ===== */
+  .catrow{display:flex;align-items:center;gap:12px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);margin-bottom:8px}
+  .catrow .swatch{width:28px;height:28px;border-radius:50%;flex-shrink:0}
+  .catrow .cn{flex:1;font-size:14px}
+  .catrow .iconbtn{background:none;border:none;cursor:pointer;color:var(--text-2);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+  .catrow .iconbtn:hover{background:var(--primary-light)}
+  .catrow .iconbtn.del{color:var(--danger)}
+  .catrow .iconbtn svg{width:20px;height:20px}
+  .fab-ext{position:absolute;right:20px;bottom:24px;background:var(--primary);color:#fff;border:none;border-radius:16px;padding:14px 20px;font-size:15px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;box-shadow:0 6px 16px rgba(108,74,182,.45);z-index:5}
+  .fab-ext svg{width:20px;height:20px}
+  .palette{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+  .palette .po{width:38px;height:38px;border-radius:50%;cursor:pointer;display:grid;place-items:center;border:3px solid transparent}
+  .palette .po.sel{border-color:var(--text)}
+  .palette .po svg{width:20px;height:20px;color:#fff;display:none}
+  .palette .po.sel svg{display:block}
+
+  /* ===== Auth / splash ===== */
+  #page-splash{background:var(--primary);align-items:center;justify-content:center}
+  #page-splash.active{display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .splash-av{width:80px;height:80px;border-radius:50%;background:#fff;display:grid;place-items:center;margin-bottom:18px}
+  .splash-av svg{width:40px;height:40px;color:var(--primary)}
+  .splash-t{font-family:var(--serif);font-size:30px;color:#fff}
+  .splash-s{font-size:13px;color:var(--primary-light);margin-top:6px}
+  .auth-body{overflow-y:auto}
+  .auth-wrap{padding:24px 24px 32px;max-width:440px;margin:0 auto}
+  .auth-av{width:72px;height:72px;border-radius:50%;background:var(--primary);display:grid;place-items:center;margin:40px auto 16px}
+  .auth-av svg{width:34px;height:34px;color:#fff}
+  .auth-center{text-align:center}
+  .auth-err{color:var(--danger);font-size:13px;margin-top:8px}
+  .link-right{display:block;margin-left:auto;background:none;border:none;color:var(--primary);font-size:13px;font-weight:600;cursor:pointer;padding:8px 0}
+
+  /* ===== Forms (shared) ===== */
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:12px;color:var(--text-2);margin-bottom:6px;font-weight:500}
+  .field .hint{font-size:11px;color:var(--text-2);margin-top:4px}
+  .field-ico{position:relative}
+  .field-ico svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--text-2)}
+  .field-ico input{padding-left:40px !important}
+  .field-suffix{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-2);cursor:pointer;width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+  .field-suffix svg{width:20px;height:20px}
+  .field input,.field select,.field textarea{width:100%;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:14px;font-family:inherit}
+  .field textarea{resize:vertical;min-height:70px}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--primary);border-width:1.5px;padding:13.5px}
+  .row2{display:flex;gap:12px}
+  .row2>*{flex:1}
+  .chips-select{display:flex;flex-wrap:wrap;gap:8px}
+  .fchip{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;color:var(--text);user-select:none;display:inline-flex;align-items:center;gap:5px}
+  .fchip.on{border-color:transparent}
+  .fchip .ck{display:none}
+  .fchip.on .ck{display:inline}
+  .doc-chip{display:inline-flex;align-items:center;gap:6px;background:var(--primary-light);color:var(--primary-dark);border-radius:8px;padding:6px 6px 6px 10px;font-size:12px;font-weight:600}
+  .doc-chip button{background:none;border:none;color:inherit;cursor:pointer;display:grid;place-items:center}
+  .doc-chip svg{width:14px;height:14px}
+  .linkbtn{background:none;border:none;color:var(--primary);font-size:14px;font-weight:600;cursor:pointer;padding:8px 0;display:inline-flex;align-items:center;gap:6px}
+  .linkbtn svg{width:18px;height:18px}
+  .btn-primary{width:100%;background:var(--primary);color:#fff;border:none;border-radius:12px;padding:15px;font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+  .btn-primary svg{width:18px;height:18px}
+  .btn-primary:disabled{opacity:.6;cursor:default}
+  .btn-secondary{width:100%;background:transparent;color:var(--primary);border:1.4px solid var(--primary);border-radius:12px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px}
+  .btn-ghost{width:100%;background:none;border:none;color:var(--text-2);padding:12px;font-size:14px;font-weight:600;cursor:pointer;margin-top:2px}
+  .date-picker{display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:14px;cursor:pointer;position:relative}
+  .date-picker svg{width:18px;height:18px;color:var(--primary)}
+  .date-picker input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+
+  /* ===== FAB + bottom nav (notched) ===== */
+  .fab{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;border:4px solid var(--bg);cursor:pointer;z-index:31;display:grid;place-items:center;box-shadow:0 6px 16px rgba(108,74,182,.45);transition:transform .15s}
+  .fab:hover{transform:translateX(-50%) scale(1.05)}
+  .fab svg{width:30px;height:30px}
+  .navbar{position:absolute;bottom:0;left:0;right:0;height:64px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;z-index:30}
+  .nav-item{flex:1;background:none;border:none;cursor:pointer;color:var(--text-2);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:400;padding:6px 0}
+  .nav-item svg{width:24px;height:24px}
+  .nav-item.active{color:var(--primary);font-weight:600}
+  .nav-gap{width:56px;flex-shrink:0}
+
+  /* ===== Bottom sheet ===== */
+  .overlay{position:fixed;inset:0;background:rgba(20,16,25,.45);display:none;z-index:50}
+  .overlay.open{display:block;animation:fade .18s}
+  .sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:440px;background:var(--surface);border-radius:24px 24px 0 0;padding:12px 20px 24px;max-height:92vh;overflow-y:auto;animation:slideup .28s cubic-bezier(.2,.9,.25,1)}
+  @keyframes slideup{from{transform:translate(-50%,100%)}to{transform:translate(-50%,0)}}
+  .grab{width:40px;height:4px;border-radius:2px;background:rgba(111,104,120,.35);margin:0 auto 16px}
+  .sheet-h{font-family:var(--serif);font-size:20px;margin-bottom:12px}
+  .drow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);font-size:14px}
+  .drow:last-of-type{border-bottom:none}
+  .drow .k{color:var(--text-2)}
+  .drow .v{font-weight:600;text-align:right}
+  .stage-line{display:flex;align-items:center;gap:8px;margin:14px 0}
+
+  /* ===== Centered dialog ===== */
+  .modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(100% - 48px);max-width:340px;background:var(--surface);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);animation:pop .2s ease}
+  @keyframes pop{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+  .modal h3{font-family:var(--serif);font-size:20px;font-weight:400;margin-bottom:8px}
+  .modal p{font-size:14px;color:var(--text-2);line-height:1.5}
+  .modal .radio{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;font-size:15px}
+  .modal .radio .dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);display:grid;place-items:center;flex-shrink:0}
+  .modal .radio.sel .dot{border-color:var(--primary)}
+  .modal .radio.sel .dot::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--primary)}
+  .modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .modal .actions button{background:none;border:none;color:var(--primary);font-size:14px;font-weight:700;cursor:pointer;padding:8px 12px;border-radius:8px}
+  .modal .actions button:hover{background:var(--primary-light)}
+  .modal .actions button.danger{color:var(--danger)}
+
+  /* ===== Snackbar ===== */
+  .snackbar{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--primary-dark);color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:400px;text-align:center}
+  .snackbar.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .privacy p{font-size:14px;color:var(--text);line-height:1.5;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== Shared app header (AppHeader) ===== -->
+  <div class="appbar" id="appbar">
+    <div class="studio-logo" id="studioLogo">S</div>
+    <div class="biz">
+      <span class="name" id="bizName">ShutterBook</span>
+      <span class="sub">Studio Manager</span>
+    </div>
+    <div class="appbar-actions">
+      <button class="ab-btn" title="Notifications" onclick="go('notifications')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="ab-badge" id="notifCount">2</span>
+      </button>
+      <button class="ab-btn" title="Settings" onclick="go('settings')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="ab-btn" title="Profile" onclick="go('profile')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Content (4 primary tabs) ===== -->
+  <div class="content" id="content">
+
+    <!-- Calendar (default tab, index 0) -->
+    <div class="page active" id="page-calendar">
+      <div class="cal-head">
+        <button class="cal-nav" onclick="calMove(-1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="cal-title" id="calTitle"></div>
+        <button class="cal-nav" onclick="calMove(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+      <div class="cal-wrap">
+        <div class="cal-grid" id="calDow"></div>
+        <div class="cal-grid" id="calGrid" style="margin-top:2px"></div>
+      </div>
+      <div class="cal-divider"></div>
+      <div class="cal-dayhead">
+        <div class="d" id="calSelHead"></div>
+        <button class="linkbtn" onclick="bookForSelected()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Book</button>
+      </div>
+      <div class="list-pad" id="calEvents"></div>
+    </div>
+
+    <!-- Orders -->
+    <div class="page" id="page-orders">
+      <div class="screen-pad">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div class="headline-md">Orders</div>
+          <button class="linkbtn" onclick="go('pipeline')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="18" rx="1"/><rect x="10" y="3" width="6" height="12" rx="1"/><rect x="17" y="3" width="4" height="8" rx="1"/></svg>
+            Pipeline
+          </button>
+        </div>
+        <div class="searchrow">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="orderSearch" placeholder="Search keywords..." oninput="renderOrders()">
+          </div>
+          <button class="filter-btn" id="orderFilterBtn" onclick="openOrderFilters()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          </button>
+        </div>
+        <div id="orderClearRow"></div>
+      </div>
+      <div class="list-pad" id="ordersList"></div>
+    </div>
+
+    <!-- Customers -->
+    <div class="page" id="page-customers">
+      <div class="screen-pad">
+        <div class="headline-md" style="margin-bottom:8px">Customers</div>
+        <div class="searchrow">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input id="custSearch" placeholder="Search keywords..." oninput="renderCustomers()">
+          </div>
+        </div>
+      </div>
+      <div class="list-pad" id="customersList"></div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="page" id="page-dashboard">
+      <div class="screen-pad">
+        <div class="headline-md">Dashboard</div>
+        <div class="body-sm" style="margin:4px 0 16px">Your studio at a glance</div>
+        <div id="dashboard"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- FAB + bottom nav -->
+  <button class="fab" onclick="openNewBooking()" title="New Booking">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <div class="navbar">
+    <button class="nav-item active" data-tab="calendar" onclick="go('calendar')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Calendar</button>
+    <button class="nav-item" data-tab="orders" onclick="go('orders')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Orders</button>
+    <div class="nav-gap"></div>
+    <button class="nav-item" data-tab="customers" onclick="go('customers')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>Customers</button>
+    <button class="nav-item" data-tab="dashboard" onclick="go('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</button>
+  </div>
+
+  <!-- =========== OVERLAY PUSHED PAGES =========== -->
+
+  <!-- Pipeline -->
+  <div class="page ovl" id="page-pipeline">
+    <div class="subbar"><button class="back" onclick="go('orders')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Pipeline</div></div>
+    <div class="op-body"><div class="board" id="board"></div></div>
+  </div>
+
+  <!-- Order (customer) detail -->
+  <div class="page ovl" id="page-orderDetail">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Order Details</div></div>
+    <div class="op-body"><div class="page-pad" id="orderDetail"></div></div>
+  </div>
+
+  <!-- Settings -->
+  <div class="page ovl" id="page-settings">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Settings</div></div>
+    <div class="op-body"><div id="settingsBody"></div></div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="page ovl" id="page-notifications">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Notifications</div></div>
+    <div class="op-body"><div class="page-pad" style="padding:16px" id="notificationsBody"></div></div>
+  </div>
+
+  <!-- Profile -->
+  <div class="page ovl" id="page-profile">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Profile</div></div>
+    <div class="op-body"><div class="page-pad" id="profileBody"></div></div>
+  </div>
+
+  <!-- Category Configuration -->
+  <div class="page ovl" id="page-category">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Category Configuration</div></div>
+    <div class="op-body"><div class="page-pad" style="padding:16px" id="categoryBody"></div></div>
+    <button class="fab-ext" onclick="openCategoryEditor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  </div>
+
+  <!-- Feedback / Help -->
+  <div class="page ovl" id="page-feedback">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle" id="feedbackTitle">Feedback</div></div>
+    <div class="op-body"><div class="page-pad" id="feedbackBody"></div></div>
+  </div>
+
+  <!-- Privacy -->
+  <div class="page ovl" id="page-privacy">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Privacy Policy</div></div>
+    <div class="op-body"><div class="page-pad privacy">
+      <div class="headline-sm" style="margin-bottom:16px">Your data stays on your device</div>
+      <p>ShutterBook is an offline-first prototype. All your studio data — customers, bookings, payments and pipeline stages — is stored locally on this device and never leaves it.</p>
+      <p>There is no cloud sync, no account server and no third-party analytics. We do not collect, transmit or sell any personal information.</p>
+      <p>Because data is local, uninstalling the app or clearing its storage will permanently remove your records. Cloud backup arrives in the production version.</p>
+      <p>Images and documents you attach to bookings are referenced from your device storage and are not uploaded anywhere.</p>
+      <div class="body-sm">Last updated: prototype build</div>
+    </div></div>
+  </div>
+
+  <!-- Upgrade to Pro -->
+  <div class="page ovl" id="page-upgrade">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Upgrade to Pro</div></div>
+    <div class="op-body"><div class="page-pad" id="upgradeBody"></div></div>
+  </div>
+
+  <!-- =========== AUTH / SPLASH (cover everything) =========== -->
+  <div class="page ovl" id="page-splash">
+    <div class="splash-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
+    <div class="splash-t">ShutterBook</div>
+    <div class="splash-s">Photography Studio Manager</div>
+  </div>
+
+  <div class="page ovl" id="page-login"><div class="op-body auth-body"><div class="auth-wrap" id="loginBody"></div></div></div>
+  <div class="page ovl" id="page-register">
+    <div class="subbar"><button class="back" onclick="go('login')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Register</div></div>
+    <div class="op-body auth-body"><div class="auth-wrap" id="registerBody"></div></div>
+  </div>
+  <div class="page ovl" id="page-forgot">
+    <div class="subbar"><button class="back" onclick="go('login')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Forgot Password</div></div>
+    <div class="op-body auth-body"><div class="auth-wrap" id="forgotBody"></div></div>
+  </div>
+
+</div>
+
+<!-- Bottom sheet + centered dialog share one overlay -->
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeSheet()">
+  <div class="sheet" id="sheet" style="display:none"></div>
+  <div class="modal" id="modal" style="display:none"></div>
+</div>
+<div class="snackbar" id="snackbar"></div>
+
+<script>
+/* =========================================================
+   ShutterBook prototype — mirrors the Flutter data model
+   (lib/models/*), theme (lib/theme/*) and screens (lib/screens/*).
+   Vanilla JS, no framework.
+   ========================================================= */
+
+/* ---- Icon helper: keeps markup DRY for line icons ---- */
+function svg(inner){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;}
+const IC={
+  back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  add:'<path d="M12 5v14M5 12h14"/>',
+  addCircle:'<circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/>',
+  check:'<path d="M20 6L9 17l-5-5"/>',
+  checkCircle:'<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/>',
+  close:'<path d="M18 6L6 18M6 6l12 12"/>',
+  chevRight:'<path d="M9 18l6-6-6-6"/>',
+  place:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  event:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff:'<path d="M17.94 17.94A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"/>',
+  camera:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  today:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  history:'<path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/>',
+  premium:'<path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/>',
+  cloud:'<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M9 15l2 2 4-4"/>',
+  pdf:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  groups:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>',
+  sms:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  palette:'<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h1a4 4 0 0 0 4-4 10 10 0 0 0-9-8z"/>',
+  language:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
+  category:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  bell:'<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  share:'<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/>',
+  help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  feedback:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
+  privacy:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  edit:'<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/>',
+  trash:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+  calendar:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  chat:'<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>',
+  personAdd:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  rupee:'<path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3a5 5 0 0 0 0-10"/>',
+};
+
+/* ---- Pipeline stages + colours (lib/utils/pipeline_status.dart) ---- */
+const STAGES=[
+  {key:'booked',    label:'Booked',     color:'#4285D4'}, // info
+  {key:'shootDone', label:'Shoot Done', color:'#6C4AB6'}, // primary
+  {key:'editing',   label:'Editing',    color:'#E5A928'}, // warning
+  {key:'ready',     label:'Ready',      color:'#9C5FC9'},
+  {key:'delivered', label:'Delivered',  color:'#2EAF62'}, // success
+];
+const stageOf=k=>STAGES.find(s=>s.key===k);
+const nextStage=k=>{const i=STAGES.findIndex(s=>s.key===k);return i<STAGES.length-1?STAGES[i+1]:null;};
+
+/* ---- Configurable categories (lib/theme/app_colors.dart) ---- */
+let CATEGORIES={
+  'Wedding':'#6C4AB6','Reception':'#4285D4','Birthday':'#2EAF62','Pre-Wedding':'#E5A928',
+  'Engagement':'#9C5FC9','Maternity':'#E0879C','Corporate':'#3B7EA6','Other':'#7A7466'
+};
+const catColor=c=>CATEGORIES[c]||CATEGORIES['Other'];
+const PALETTE=['#6C4AB6','#4B2E83','#4285D4','#2EAF62','#E5A928','#D64545','#9C5FC9','#E0879C','#3B7EA6','#7A7466'];
+
+/* ---- Seed data ---- */
+const D=o=>{const d=new Date();d.setDate(d.getDate()+o);d.setHours(10,0,0,0);return d;};
+let customers=[
+  {id:'c1',name:'Aisha & Rehan',phone:'+91 98450 11234'},
+  {id:'c2',name:'Priya Sharma',phone:'+91 99001 55672'},
+  {id:'c3',name:'The Menon Family',phone:'+91 90350 88123'},
+  {id:'c4',name:'Karan Mehta',phone:'+91 98867 43210'},
+  {id:'c5',name:'Sana & Imran',phone:'+91 97411 20988'},
+];
+let orders=[
+  {id:'o1',customerId:'c1',eventTypes:['Wedding','Reception'],eventDate:D(0),venue:'Taj West End, Bengaluru',totalAmount:145000,advanceAmount:50000,status:'editing',notes:'Two-day shoot, drone add-on',documents:['Contract-2024-01']},
+  {id:'o2',customerId:'c2',eventTypes:['Maternity'],eventDate:D(0),venue:'Cubbon Park',totalAmount:22000,advanceAmount:22000,status:'ready',notes:'Golden hour session',documents:[]},
+  {id:'o3',customerId:'c3',eventTypes:['Birthday'],eventDate:D(3),venue:'Home — Indiranagar',totalAmount:18000,advanceAmount:5000,status:'booked',notes:'Kid turning 5',documents:[]},
+  {id:'o4',customerId:'c4',eventTypes:['Corporate'],eventDate:D(6),venue:'WeWork Prestige',totalAmount:60000,advanceAmount:30000,status:'booked',notes:'Team headshots + event',documents:[]},
+  {id:'o5',customerId:'c5',eventTypes:['Engagement'],eventDate:D(-4),venue:'Leela Palace',totalAmount:38000,advanceAmount:38000,status:'delivered',notes:'',documents:[]},
+  {id:'o6',customerId:'c1',eventTypes:['Pre-Wedding'],eventDate:D(-2),venue:'Nandi Hills',totalAmount:30000,advanceAmount:15000,status:'shootDone',notes:'Sunrise slot',documents:[]},
+];
+let payments=[]; // payments beyond the advance
+let studio={businessName:'ShutterBook',owner:'Studio Owner',email:'studio@shutterbook.app',phone:'+91 90000 00000',address:''};
+
+/* ---- Formatters (Fmt) ---- */
+const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONFULL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOWFULL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dMonY=d=>`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const fullDate=d=>`${DOWFULL[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const timeFmt=d=>{let h=d.getHours(),m=d.getMinutes();const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${String(m).padStart(2,'0')} ${ap}`;};
+const cust=id=>customers.find(c=>c.id===id)||{name:'Unknown customer',phone:''};
+const initial=s=>(s||'').trim().charAt(0).toUpperCase()||'?';
+const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+const paidFor=o=>o.advanceAmount+payments.filter(p=>p.orderId===o.id).reduce((s,p)=>s+p.amount,0);
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge=(label,color,filled)=>`<span class="badge" style="${filled?`background:${color};color:#fff`:`background:${color}24;color:${color}`}">${esc(label)}</span>`;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+/* ---- Navigation ---- */
+const TABS=['calendar','orders','customers','dashboard'];
+let returnTab='calendar';           // last primary tab (for back buttons)
+let detailReturn='orders';          // where order detail returns to
+function go(page,arg){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const el=document.getElementById('page-'+page);
+  if(!el)return;
+  el.classList.add('active');
+  // nav highlight (only the 4 tabs; pipeline/detail keep Orders lit underneath)
+  const navTab=TABS.includes(page)?page:(page==='pipeline'||page==='orderDetail'?'orders':null);
+  if(navTab)document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tab===navTab));
+  if(TABS.includes(page))returnTab=page;
+  document.getElementById('content').scrollTop=0;
+  document.querySelectorAll('.op-body').forEach(b=>b.scrollTop=0);
+  const R={calendar:renderCalendar,orders:renderOrders,pipeline:renderBoard,customers:renderCustomers,
+    dashboard:renderDashboard,settings:renderSettings,notifications:renderNotifications,profile:renderProfile,
+    category:renderCategory,upgrade:renderUpgrade,login:renderLogin,register:renderRegister,forgot:renderForgot};
+  if(R[page])R[page]();
+}
+function goBack(){go(returnTab);}
+document.getElementById('content').addEventListener('scroll',e=>{
+  document.getElementById('appbar').classList.toggle('scrolled',e.target.scrollTop>4);
+});
+
+/* ============ DASHBOARD ============ */
+function startOfWeek(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return new Date(x.setDate(x.getDate()-((x.getDay()+6)%7)));}
+function renderDashboard(){
+  const now=new Date();
+  const todays=orders.filter(o=>sameDay(o.eventDate,now));
+  const ws=startOfWeek(now),we=new Date(ws);we.setDate(we.getDate()+7);
+  const weekShoots=orders.filter(o=>o.eventDate>=ws&&o.eventDate<we).length;
+  const pending=orders.filter(o=>o.totalAmount-paidFor(o)>0);
+  const pendingTotal=pending.reduce((s,o)=>s+(o.totalAmount-paidFor(o)),0);
+  const monthB=orders.filter(o=>o.eventDate.getMonth()===now.getMonth()&&o.eventDate.getFullYear()===now.getFullYear());
+  const revenue=monthB.reduce((s,o)=>s+o.advanceAmount,0)+payments.filter(p=>p.date.getMonth()===now.getMonth()).reduce((s,p)=>s+p.amount,0);
+
+  document.getElementById('dashboard').innerHTML=`
+    <div class="highlight" onclick="go('orders')">
+      <div class="circ">${svg(IC.today)}</div>
+      <div style="flex:1;min-width:0">
+        <div class="h-label">Today's Orders</div>
+        <div class="h-value">${todays.length}</div>
+        <div class="h-sup">${todays.length===1?'1 booking scheduled today':todays.length+' bookings scheduled today'}</div>
+      </div>
+      <svg class="chev" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </div>
+    <div class="stat-grid">
+      ${statCard('#4285D4',"This Week's Shoots",weekShoots,IC.camera,"go('orders')")}
+      ${statCard('#E5A928','Pending Payments',pending.length+' · '+money(pendingTotal),IC.rupee,"go('orders')")}
+      ${statCard('#2EAF62',"This Month's Bookings",monthB.length,IC.checkCircle,"go('orders')")}
+      ${statCard('#6C4AB6',"This Month's Revenue",money(revenue),'<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',"go('dashboard')")}
+    </div>`;
+  document.getElementById('notifCount').textContent=pending.length;
+}
+function statCard(color,label,value,inner,onclick){
+  return `<div class="stat" onclick="${onclick}">
+    <div class="circ" style="background:${color}26;color:${color}">${svg(inner)}</div>
+    <div class="s-value">${value}</div>
+    <div class="s-label">${label}</div>
+  </div>`;
+}
+
+/* ============ ORDERS ============ */
+let orderFilters={category:null,status:null,payment:'all'};
+function orderCard(o){
+  const c=cust(o.customerId);const bal=o.totalAmount-paidFor(o);
+  return `<div class="order" onclick="openOrder('${o.id}')">
+    <div class="left">
+      <div class="cust-name">${esc(c.name)}</div>
+      ${c.phone?`<div class="cust-phone">${esc(c.phone)}</div>`:''}
+      <div class="badges">${o.eventTypes.map(t=>badge(t,catColor(t))).join('')}</div>
+      ${o.venue?`<div class="venue">${svg(IC.place)}<span>${esc(o.venue)}</span></div>`:''}
+    </div>
+    <div class="right">
+      <div class="date">${dMonY(o.eventDate)}</div>
+      <div class="amt-line"><span class="k">Amount</span><span class="v" style="color:var(--primary)">${money(o.totalAmount)}</span></div>
+      <div class="amt-line" style="margin-top:2px"><span class="k">Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+      ${bal>0
+        ?`<button class="btn-pay" onclick="event.stopPropagation();openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
+        :`<div style="margin-top:10px">${badge('Fully Paid','#2EAF62')}</div>`}
+    </div>
+  </div>`;
+}
+function renderOrders(){
+  const q=(document.getElementById('orderSearch').value||'').trim().toLowerCase();
+  let list=orders.filter(o=>{
+    const c=cust(o.customerId);const bal=o.totalAmount-paidFor(o);
+    if(orderFilters.category&&!o.eventTypes.includes(orderFilters.category))return false;
+    if(orderFilters.status&&o.status!==orderFilters.status)return false;
+    if(orderFilters.payment==='pending'&&bal<=0)return false;
+    if(orderFilters.payment==='paid'&&bal>0)return false;
+    if(q){const hay=[c.name,c.phone,o.venue||'',o.eventTypes.join(' ')].join(' ').toLowerCase();if(!hay.includes(q))return false;}
+    return true;
+  }).sort((a,b)=>b.eventDate-a.eventDate);
+
+  const active=orderFilters.category||orderFilters.status||orderFilters.payment!=='all';
+  document.getElementById('orderFilterBtn').classList.toggle('active',!!active);
+  document.getElementById('orderClearRow').innerHTML=active
+    ?`<div style="text-align:right"><button class="clear-filters" onclick="clearOrderFilters()">${svg(IC.close)}Clear filters</button></div>`:'';
+  document.getElementById('ordersList').innerHTML=list.length
+    ?list.map(orderCard).join('')
+    :emptyState('receipt',orders.length?'No matching orders':'No orders yet',orders.length?'Try adjusting your search or filters.':'Create your first booking using the + button.');
+}
+function clearOrderFilters(){orderFilters={category:null,status:null,payment:'all'};renderOrders();}
+function openOrderFilters(){
+  const cats=Object.keys(CATEGORIES);
+  openSheet(`
+    <div class="sheet-h">Filter Orders</div>
+    <div class="field"><label>Event category</label>
+      <select id="f-cat"><option value="">All categories</option>${cats.map(c=>`<option ${orderFilters.category===c?'selected':''}>${c}</option>`).join('')}</select></div>
+    <div class="field"><label>Pipeline status</label>
+      <select id="f-status"><option value="">All stages</option>${STAGES.map(s=>`<option value="${s.key}" ${orderFilters.status===s.key?'selected':''}>${s.label}</option>`).join('')}</select></div>
+    <div class="field"><label>Payment status</label>
+      <select id="f-pay">
+        <option value="all" ${orderFilters.payment==='all'?'selected':''}>All</option>
+        <option value="pending" ${orderFilters.payment==='pending'?'selected':''}>Pending balance</option>
+        <option value="paid" ${orderFilters.payment==='paid'?'selected':''}>Fully paid</option>
+      </select></div>
+    <button class="btn-primary" onclick="applyOrderFilters()">Apply Filters</button>
+  `);
+}
+function applyOrderFilters(){
+  orderFilters.category=document.getElementById('f-cat').value||null;
+  orderFilters.status=document.getElementById('f-status').value||null;
+  orderFilters.payment=document.getElementById('f-pay').value;
+  closeSheet();renderOrders();
+}
+
+/* ============ ORDER (CUSTOMER) DETAIL PAGE ============ */
+let odExpanded=new Set();
+function openOrder(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  odExpanded=new Set([id]);       // expand the tapped order
+  detailReturn=returnTab;
+  renderOrderDetail(o.customerId);
+  go('orderDetail');
+}
+function openCustomerDetail(cid){odExpanded=new Set();detailReturn=returnTab;renderOrderDetail(cid);go('orderDetail');}
+function renderOrderDetail(cid){
+  const c=cust(cid);
+  const co=orders.filter(o=>o.customerId===cid).sort((a,b)=>b.eventDate-a.eventDate);
+  const total=co.reduce((s,o)=>s+o.totalAmount,0);
+  const collected=co.reduce((s,o)=>s+paidFor(o),0);
+  const bal=total-collected;
+  document.getElementById('orderDetail').innerHTML=`
+    <div class="od-hero">
+      <div class="top">
+        <div class="av">${esc(initial(c.name))}</div>
+        <div style="flex:1;min-width:0">
+          <div class="nm">${esc(c.name)}</div>
+          ${c.phone?`<div class="ph">${svg(IC.phone)}${esc(c.phone)}</div>`:''}
+          <div class="oc">${co.length} ${co.length===1?'order':'orders'}</div>
+        </div>
+      </div>
+      <div class="tbv">TOTAL BUSINESS VALUE</div>
+      <div class="total">${money(total)}</div>
+      <hr>
+      <div class="od-metrics">
+        <div><div class="m-label">Collected</div><div class="m-value" style="color:#7CF0A8">${money(collected)}</div></div>
+        <div><div class="m-label">Balance</div><div class="m-value" style="color:${bal>0?'#FFC46B':'#7CF0A8'}">${money(bal)}</div></div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
+      <span class="title-lg">Orders</span><span class="body-sm">(${co.length})</span>
+    </div>
+    ${co.length?co.map(odTile).join(''):`<div class="body-md" style="color:var(--text-2);text-align:center;padding:16px">No orders for this customer.</div>`}
+  `;
+}
+function odTile(o){
+  const st=stageOf(o.status);const paid=paidFor(o);const bal=o.totalAmount-paid;
+  const expanded=odExpanded.has(o.id);
+  const extra=payments.filter(p=>p.orderId===o.id);
+  const pmts=[];
+  if(o.advanceAmount>0)pmts.push({label:'Advance',date:o.eventDate,amount:o.advanceAmount});
+  extra.forEach(p=>pmts.push({label:p.type==='advance'?'Advance':'Balance',date:p.date,amount:p.amount}));
+  return `<div class="od-tile">
+    <div class="th" onclick="toggleOd('${o.id}')">
+      <div class="r1">
+        <span class="types">${esc(o.eventTypes.join(', ')||'Booking')}</span>
+        <span class="dt">${dMonY(o.eventDate)}</span>
+        <span class="chev">${svg(expanded?'<path d="M18 15l-6-6-6 6"/>':'<path d="M6 9l6 6 6-6"/>')}</span>
+      </div>
+      <div class="badges">${badge(st.label,st.color)}${o.eventTypes.map(t=>badge(t,catColor(t))).join('')}</div>
+      <div class="divider" style="margin:14px 0 6px"></div>
+      <div class="amount-row"><span>Amount</span><span class="v">${money(o.totalAmount)}</span></div>
+      <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+    </div>
+    ${expanded?`<div class="od-body">
+      <div class="title-md" style="font-size:14px;font-weight:600;margin-bottom:8px">Payment History</div>
+      ${pmts.length?pmts.map(p=>`<div class="pmt-line">${svg(IC.checkCircle)}<div class="pinfo"><div class="plabel">${p.label}</div><div class="pdate">${dMonY(p.date)}</div></div><div class="pamt">${money(p.amount)}</div></div>`).join('')
+        :`<div class="body-sm">No payments recorded yet.</div>`}
+      <div class="summary-box">
+        <div class="amount-row"><span>Total</span><span class="v">${money(o.totalAmount)}</span></div>
+        <div class="amount-row"><span>Paid</span><span class="v">${money(paid)}</span></div>
+        <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+      </div>
+      ${bal>0
+        ?`<button class="btn-full" onclick="openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
+        :`<div style="text-align:right;margin-top:12px">${badge('Fully Paid','#2EAF62')}</div>`}
+      <div class="od-actions">
+        <button class="btn-outline" onclick="shareInvoice('${o.id}')">${svg(IC.share)}Share Invoice</button>
+        <button class="wa-btn" title="Share on WhatsApp" onclick="shareInvoice('${o.id}',true)">${svg(IC.chat)}</button>
+      </div>
+    </div>`:''}
+  </div>`;
+}
+function toggleOd(id){odExpanded.has(id)?odExpanded.delete(id):odExpanded.add(id);
+  const o=orders.find(x=>x.id===id);renderOrderDetail(o.customerId);}
+function shareInvoice(id,wa){const o=orders.find(x=>x.id===id);const c=cust(o.customerId);
+  toast((wa?'Opening WhatsApp — ':'Invoice copied — ')+`${esc(c.name)} · ${money(o.totalAmount)}`);}
+
+/* ============ ADD PAYMENT (bottom sheet) ============ */
+function openAddPayment(id){
+  const o=orders.find(x=>x.id===id);const paid=paidFor(o);const bal=o.totalAmount-paid;
+  openSheet(`
+    <div class="sheet-h">Add Payment</div>
+    <div class="summary-box" style="margin-bottom:16px">
+      <div class="amount-row"><span>Total</span><span class="v">${money(o.totalAmount)}</span></div>
+      <div class="amount-row"><span>Paid</span><span class="v">${money(paid)}</span></div>
+      <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+    </div>
+    <div class="field"><label>Amount (₹)</label>
+      <div class="field-ico">${svg(IC.rupee)}<input type="number" id="pay-amt" value="${Math.round(bal)}" max="${Math.round(bal)}"></div>
+      <div class="hint">Up to ${money(bal)}</div></div>
+    <div class="row2">
+      <div class="field"><label>Date</label>
+        <div class="date-picker">${svg(IC.calendar)}<span id="pay-date-lbl">${dMonY(new Date())}</span><input type="date" id="pay-date" value="${iso(new Date())}" onchange="document.getElementById('pay-date-lbl').textContent=this.value?dMonY(new Date(this.value+'T00:00:00')):''"></div></div>
+      <div class="field"><label>Type</label>
+        <select id="pay-type"><option value="balance">Balance</option><option value="advance">Advance</option></select></div>
+    </div>
+    <div id="pay-err" class="auth-err" style="display:none"></div>
+    <button class="btn-primary" onclick="savePayment('${o.id}')">${svg(IC.check)}Save Payment</button>
+  `);
+}
+function savePayment(id){
+  const o=orders.find(x=>x.id===id);const bal=o.totalAmount-paidFor(o);
+  const err=document.getElementById('pay-err');
+  let amt=parseFloat(document.getElementById('pay-amt').value)||0;
+  if(amt<=0){err.textContent='Enter a valid amount';err.style.display='block';return;}
+  if(amt>bal){err.textContent='Amount exceeds the outstanding balance of '+money(bal);err.style.display='block';return;}
+  const dv=document.getElementById('pay-date').value;
+  payments.push({id:'p'+payments.length,orderId:id,amount:amt,date:dv?new Date(dv+'T10:00:00'):new Date(),type:document.getElementById('pay-type').value});
+  closeSheet();refresh();
+  if(document.getElementById('page-orderDetail').classList.contains('active'))renderOrderDetail(o.customerId);
+  toast('Payment of '+money(amt)+' recorded');
+}
+
+/* ============ PIPELINE BOARD ============ */
+let dragId=null;
+function renderBoard(){
+  document.getElementById('board').innerHTML=STAGES.map(s=>{
+    const items=orders.filter(o=>o.status===s.key);
+    return `<div class="col">
+      <div class="col-head"><span class="dot" style="background:${s.color}"></span><span class="cname">${s.label}</span><span class="count">${items.length}</span></div>
+      <div class="col-body" data-stage="${s.key}"
+        ondragover="event.preventDefault();this.classList.add('drop')"
+        ondragleave="this.classList.remove('drop')"
+        ondrop="drop(event,'${s.key}')">
+        ${items.map(o=>{const c=cust(o.customerId);return `
+          <div class="kcard" draggable="true"
+            ondragstart="dragId='${o.id}';this.classList.add('dragging')"
+            ondragend="this.classList.remove('dragging')"
+            onclick="openStagePopup('${o.id}')">
+            <div class="kname">${esc(c.name)}</div>
+            <div class="kmeta">${svg(IC.event)}${dMonY(o.eventDate)}</div>
+            ${o.venue?`<div class="kmeta">${svg(IC.place)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.venue)}</span></div>`:''}
+            <div class="badges">${o.eventTypes.map(t=>badge(t,catColor(t))).join('')}</div>
+          </div>`;}).join('')}
+      </div>
+    </div>`;
+  }).join('');
+}
+function drop(e,stage){
+  e.preventDefault();
+  document.querySelectorAll('.col-body').forEach(c=>c.classList.remove('drop'));
+  const o=orders.find(x=>x.id===dragId);if(o){o.status=stage;renderBoard();}
+  dragId=null;
+}
+function openStagePopup(id){
+  const o=orders.find(x=>x.id===id);const c=cust(o.customerId);const nx=nextStage(o.status);const st=stageOf(o.status);
+  openSheet(`
+    <div class="sheet-h">${esc(c.name)}</div>
+    <div style="margin-top:4px">${fullDate(o.eventDate)}</div>
+    ${o.venue?`<div class="body-sm" style="margin-top:2px">${esc(o.venue)}</div>`:''}
+    <div class="stage-line"><span>Current stage:</span>${badge(st.label,st.color)}</div>
+    ${nx?`<button class="btn-primary" onclick="advance2('${o.id}')">Move to ${nx.label}</button>`:`<div class="body-sm">This order has reached the final stage.</div>`}
+    <button class="btn-ghost" onclick="closeSheet()">Close</button>
+  `);
+}
+function advance2(id){const o=orders.find(x=>x.id===id);const nx=nextStage(o.status);if(nx)o.status=nx.key;closeSheet();renderBoard();refresh();}
+
+/* ============ CUSTOMERS ============ */
+let expandedCust=null;
+function renderCustomers(){
+  const q=(document.getElementById('custSearch').value||'').trim().toLowerCase();
+  let list=customers.filter(c=>!q||c.name.toLowerCase().includes(q)||c.phone.toLowerCase().includes(q))
+    .sort((a,b)=>a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  document.getElementById('customersList').innerHTML=list.length
+    ?list.map(customerCard).join('')
+    :emptyState('people',customers.length?'No matching customers':'No customers yet',customers.length?'Try a different search.':'Customers are added when you create a booking with +.');
+}
+function customerCard(c){
+  const co=orders.filter(o=>o.customerId===c.id).sort((a,b)=>b.eventDate-a.eventDate);
+  const totalAmount=co.reduce((s,o)=>s+o.totalAmount,0);
+  const totalBal=co.reduce((s,o)=>s+(o.totalAmount-paidFor(o)),0);
+  const cats=[...new Set(co.flatMap(o=>o.eventTypes))];
+  const expanded=expandedCust===c.id;
+  return `<div class="cust">
+    <div class="head" onclick="${co.length?`toggleCust('${c.id}')`:''}">
+      <div class="info">
+        <div class="title-md">${esc(c.name)}</div>
+        <div class="body-sm">${esc(c.phone)}</div>
+        ${cats.length?`<div class="badges">${cats.map(t=>badge(t,catColor(t))).join('')}</div>`:''}
+      </div>
+      ${co.length?`<span class="expand">${svg(expanded?'<path d="M18 15l-6-6-6 6"/>':'<path d="M6 9l6 6 6-6"/>')}</span>`:''}
+    </div>
+    ${co.length?`
+      <div class="divider"></div>
+      <div class="amount-row"><span>Amount</span><span class="v">${money(totalAmount)}</span></div>
+      <div class="amount-row"><span>Balance</span><span class="v" style="color:${totalBal>0?'var(--danger)':'var(--success)'}">${money(totalBal)}</span></div>
+      ${totalBal<=0
+        ?`<div style="margin-top:10px">${badge('Fully Paid','#2EAF62')}</div>`
+        :`<button class="btn-full" onclick="payCustomer('${c.id}')">${svg(IC.add)}Add Payment</button>`}
+      ${expanded?co.map(orderRow).join(''):''}
+    `:`<div class="body-sm" style="margin-top:8px">No orders yet</div>`}
+  </div>`;
+}
+function orderRow(o){
+  const paid=paidFor(o);const bal=o.totalAmount-paid;
+  return `<div class="order-row" onclick="openOrder('${o.id}')" style="cursor:pointer">
+    <div style="display:flex;justify-content:space-between;gap:8px">
+      <div class="tags">${o.eventTypes.map(t=>`<span class="tag" style="color:${catColor(t)}">#${esc(t)}</span>`).join('')}</div>
+      <span class="body-sm">${dMonY(o.eventDate)}</span>
+    </div>
+    ${o.venue?`<div class="body-sm" style="margin-top:2px">${esc(o.venue)}</div>`:''}
+    <div style="margin-top:6px">
+      <div class="amount-row"><span>Total</span><span class="v">${money(o.totalAmount)}</span></div>
+      <div class="amount-row"><span>Paid</span><span class="v">${money(paid)}</span></div>
+      <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+    </div>
+    ${bal>0?`<button class="btn-outline" onclick="event.stopPropagation();openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`:''}
+  </div>`;
+}
+function toggleCust(id){expandedCust=expandedCust===id?null:id;renderCustomers();}
+function payCustomer(id){
+  const outstanding=orders.filter(o=>o.customerId===id&&o.totalAmount-paidFor(o)>0);
+  if(outstanding.length===1){openAddPayment(outstanding[0].id);return;}
+  openSheet(`<div class="sheet-h">Which order?</div>`+outstanding.map(o=>`
+    <div class="drow" style="cursor:pointer" onclick="openAddPayment('${o.id}')">
+      <div><div style="font-weight:600">${esc(o.eventTypes.join(', ')||'Booking')}</div><div class="body-sm">${dMonY(o.eventDate)}</div></div>
+      <span class="v" style="color:var(--danger)">${money(o.totalAmount-paidFor(o))}</span>
+    </div>`).join('')+`<button class="btn-ghost" onclick="closeSheet()">Cancel</button>`);
+}
+
+/* ============ CALENDAR ============ */
+let calDate=new Date();let calSel=new Date();
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function renderCalendar(){
+  document.getElementById('calDow').innerHTML=DOW.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  const y=calDate.getFullYear(),m=calDate.getMonth();
+  document.getElementById('calTitle').textContent=`${MONFULL[m]} ${y}`;
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate();
+  const today=new Date();let html='';
+  for(let i=first-1;i>=0;i--)html+=`<div class="cal-cell other">${prev-i}</div>`;
+  for(let d=1;d<=days;d++){
+    const date=new Date(y,m,d);
+    const evs=orders.filter(o=>sameDay(o.eventDate,date));
+    const cls=['cal-cell'];if(sameDay(date,today))cls.push('today');if(calSel&&sameDay(date,calSel))cls.push('selected');
+    const dots=evs.slice(0,4).map(o=>`<i style="background:${sameDay(date,today)?'#fff':catColor(o.eventTypes[0])}"></i>`).join('');
+    html+=`<div class="${cls.join(' ')}" onclick="calPick(${y},${m},${d})">${d}<div class="cal-dots">${dots}</div></div>`;
+  }
+  const total=first+days,trail=(7-total%7)%7;
+  for(let d=1;d<=trail;d++)html+=`<div class="cal-cell other">${d}</div>`;
+  document.getElementById('calGrid').innerHTML=html;
+  renderCalEvents();
+}
+function calMove(dir){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+dir,1);renderCalendar();}
+function calPick(y,m,d){calSel=new Date(y,m,d);renderCalendar();}
+function renderCalEvents(){
+  const list=orders.filter(o=>calSel&&sameDay(o.eventDate,calSel)).sort((a,b)=>a.eventDate-b.eventDate);
+  document.getElementById('calSelHead').textContent=calSel?fullDate(calSel):'';
+  document.getElementById('calEvents').innerHTML=list.length
+    ?list.map(dayCard).join('')
+    :emptyState('event','No bookings on this day','Tap "Book" to add one.');
+}
+function dayCard(o){
+  const c=cust(o.customerId);const st=stageOf(o.status);const accent=catColor(o.eventTypes[0]||'Other');
+  return `<div class="day-card" onclick="openOrder('${o.id}')">
+    <div class="stripe" style="background:${accent}"></div>
+    <div class="dc">
+      <div class="dc-time" style="color:${accent}">${timeFmt(o.eventDate)}</div>
+      <div class="dc-types">${esc(o.eventTypes.join(', ')||'Booking')}</div>
+      <div class="dc-cust">${esc(c.name)}</div>
+      ${o.venue?`<div class="dc-venue">${svg(IC.place)}<span>${esc(o.venue)}</span></div>`:''}
+      <div class="dc-badge">${badge(st.label,st.color)}</div>
+    </div>
+  </div>`;
+}
+function bookForSelected(){openNewBooking(calSel?iso(calSel):undefined);}
+
+/* ============ NEW BOOKING (bottom sheet) ============ */
+let nbTypes=new Set();let nbNewCust=false;let nbDocs=[];
+function openNewBooking(dateStr){
+  nbTypes=new Set();nbNewCust=false;nbDocs=[];
+  const dv=dateStr||iso(new Date());
+  openSheet(`
+    <div class="sheet-h">New Booking</div>
+    <div class="section-title">Customer</div>
+    <div id="nb-cust-area"></div>
+    <div class="section-title" style="margin-top:16px">Event Type</div>
+    <div class="chips-select">
+      ${Object.keys(CATEGORIES).map(t=>`<span class="fchip" data-t="${t}" onclick="nbToggle(this,'${t}')"><span class="ck">✓</span>${t}</span>`).join('')}
+    </div>
+    <div class="section-title" style="margin-top:16px">Event Date</div>
+    <div class="field"><div class="date-picker">${svg(IC.calendar)}<span id="nb-date-lbl">${fullDate(new Date(dv+'T00:00:00'))}</span><input type="date" id="nb-date" value="${dv}" onchange="document.getElementById('nb-date-lbl').textContent=this.value?fullDate(new Date(this.value+'T00:00:00')):''"></div></div>
+    <div class="field"><label>Venue / Location</label><input id="nb-venue" placeholder="e.g. Taj West End"></div>
+    <div class="row2">
+      <div class="field"><label>Total Amount (₹)</label><input type="number" id="nb-total" placeholder="0"></div>
+      <div class="field"><label>Advance Amount (₹)</label><input type="number" id="nb-adv" placeholder="0"></div>
+    </div>
+    <div class="field"><label>Notes</label><textarea id="nb-notes" placeholder="Anything to remember…"></textarea></div>
+    <div class="section-title" style="margin-top:2px">Documents / Reference</div>
+    <div class="row2" style="align-items:flex-start;gap:8px">
+      <div class="field" style="margin-bottom:0"><input id="nb-doc" placeholder="Document name / reference number"></div>
+      <button class="ab-btn" style="color:var(--primary);width:48px;height:48px;flex:none" onclick="nbAddDoc()">${svg(IC.addCircle)}</button>
+    </div>
+    <div id="nb-docs" class="badges" style="margin-top:10px"></div>
+    <div id="nb-err" class="auth-err" style="display:none"></div>
+    <button class="btn-primary" style="margin-top:20px" onclick="saveBooking()">${svg(IC.check)}Save Booking</button>
+    <button class="btn-ghost" onclick="closeSheet()">Cancel</button>
+  `);
+  nbToggleNew(false);
+}
+function nbToggle(el,t){el.classList.toggle('on');if(nbTypes.has(t))nbTypes.delete(t);else nbTypes.add(t);
+  const col=catColor(t);el.style.background=el.classList.contains('on')?col+'40':'';el.style.color=el.classList.contains('on')?col:'';el.style.borderColor=el.classList.contains('on')?col:'';}
+function nbToggleNew(on){
+  nbNewCust=on;
+  document.getElementById('nb-cust-area').innerHTML=on
+    ?`<div class="field"><label>Name</label><input id="nb-name" placeholder="Customer name"></div>
+      <div class="field"><label>Phone</label><input id="nb-phone" placeholder="+91…"></div>
+      <button class="linkbtn" onclick="nbToggleNew(false)">Choose existing customer instead</button>`
+    :`<div class="field"><label>Select existing customer</label>
+        <select id="nb-cust">${customers.map(c=>`<option value="${c.id}">${esc(c.name)} · ${esc(c.phone)}</option>`).join('')}</select></div>
+      <button class="linkbtn" onclick="nbToggleNew(true)">${svg(IC.personAdd)}New Customer</button>`;
+}
+function nbAddDoc(){const el=document.getElementById('nb-doc');const v=(el.value||'').trim();if(!v)return;nbDocs.push(v);el.value='';renderNbDocs();}
+function nbRemoveDoc(i){nbDocs.splice(i,1);renderNbDocs();}
+function renderNbDocs(){document.getElementById('nb-docs').innerHTML=nbDocs.map((d,i)=>`<span class="doc-chip">${esc(d)}<button onclick="nbRemoveDoc(${i})">${svg(IC.close)}</button></span>`).join('');}
+function saveBooking(){
+  const err=document.getElementById('nb-err');const fail=m=>{err.textContent=m;err.style.display='block';};
+  if(!nbTypes.size)return fail('Select at least one event type');
+  const total=parseFloat(document.getElementById('nb-total').value)||0;
+  const adv=parseFloat(document.getElementById('nb-adv').value)||0;
+  if(adv>total)return fail('Advance cannot exceed the total amount');
+  const dv=document.getElementById('nb-date').value;
+  const bookDate=dv?new Date(dv+'T10:00:00'):new Date();
+  if(orders.filter(o=>sameDay(o.eventDate,bookDate)).length>=6)return fail('Maximum 6 bookings per day');
+  let cid;
+  if(nbNewCust){
+    const name=(document.getElementById('nb-name').value||'').trim();
+    if(!name)return fail('Enter a name for the new customer');
+    cid='c'+(customers.length+1);
+    customers.push({id:cid,name,phone:(document.getElementById('nb-phone').value||'').trim()});
+  }else cid=document.getElementById('nb-cust').value;
+  orders.push({
+    id:'o'+(orders.length+1),customerId:cid,eventTypes:[...nbTypes],eventDate:bookDate,
+    venue:(document.getElementById('nb-venue').value||'').trim(),
+    totalAmount:total,advanceAmount:adv,status:'booked',
+    notes:(document.getElementById('nb-notes').value||'').trim(),documents:[...nbDocs]
+  });
+  closeSheet();refresh();go('orders');toast('Booking created');
+}
+
+/* ============ SETTINGS ============ */
+function renderSettings(){
+  const theme=document.documentElement.getAttribute('data-theme');
+  document.getElementById('settingsBody').innerHTML=`
+    <div style="height:8px"></div>
+    ${settile('hl',IC.premium,'Upgrade to Pro','Unlock premium studio features',"go('upgrade')")}
+    <div class="set-section">Appearance</div>
+    ${settile('',IC.palette,'Theme',theme==='dark'?'Dark':'Light',"openThemeDialog()")}
+    ${settile('',IC.language,'Language','English',"openLanguageDialog()")}
+    <div class="set-section">Studio</div>
+    ${settile('',IC.category,'Category Configuration','Manage event types & colours',"go('category')")}
+    ${settile('',IC.bell,'Notifications','Reminders & alerts',"go('notifications')")}
+    <div class="set-section">More</div>
+    ${settile('',IC.share,'Share App','',"shareApp()")}
+    ${settile('',IC.help,'Help & Support','',"openFeedback('Help & Support')")}
+    ${settile('',IC.feedback,'Feedback','',"openFeedback('Feedback')")}
+    ${settile('',IC.privacy,'Privacy Policy','',"go('privacy')")}
+    <div class="set-divider"></div>
+    <button class="settile danger" onclick="confirmLogout()"><span class="lead">${svg(IC.logout)}</span><span class="stx"><span class="stt" style="color:var(--danger);font-weight:600">Logout</span></span></button>
+    <div style="height:24px"></div>
+  `;
+}
+function settile(cls,icon,title,sub,onclick){
+  return `<button class="settile ${cls}" onclick="${onclick}">
+    <span class="lead">${svg(icon)}</span>
+    <span class="stx"><span class="stt">${title}</span>${sub?`<span class="sts">${sub}</span>`:''}</span>
+    <span class="chev">${svg(IC.chevRight)}</span>
+  </button>`;
+}
+function openThemeDialog(){
+  const cur=document.documentElement.getAttribute('data-theme');
+  openDialog(`<h3>Theme</h3>
+    <div class="radio ${cur==='light'?'sel':''}" onclick="setTheme('light')"><span class="dot"></span>Light</div>
+    <div class="radio ${cur==='dark'?'sel':''}" onclick="setTheme('dark')"><span class="dot"></span>Dark</div>
+    <div class="actions"><button onclick="closeSheet()">Close</button></div>`);
+}
+function setTheme(mode){document.documentElement.setAttribute('data-theme',mode);closeSheet();renderSettings();}
+function openLanguageDialog(){
+  openDialog(`<h3>Language</h3>
+    <div class="radio sel" onclick="closeSheet()"><span class="dot"></span>English</div>
+    <div class="radio" onclick="closeSheet()"><span class="dot"></span>ಕನ್ನಡ</div>
+    <div class="actions"><button onclick="closeSheet()">Close</button></div>`);
+}
+function shareApp(){openDialog(`<h3>Share App</h3><p>Invite link copied. Share ShutterBook with fellow photographers!</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
+function confirmLogout(){openDialog(`<h3>Logout</h3><p>Are you sure you want to log out?</p><div class="actions"><button onclick="closeSheet()">Cancel</button><button class="danger" onclick="closeSheet();go('login')">Logout</button></div>`);}
+
+/* ============ NOTIFICATIONS ============ */
+function renderNotifications(){
+  const now=new Date();
+  const todays=orders.filter(o=>sameDay(o.eventDate,now));
+  const reminders=[];
+  todays.forEach(o=>{const c=cust(o.customerId);reminders.push({kind:'today',title:'Shoot today — '+c.name,sub:o.eventTypes.join(', ')+(o.venue?' · '+o.venue:''),date:o.eventDate});});
+  orders.filter(o=>o.status==='delivered').forEach(o=>{const c=cust(o.customerId);reminders.push({kind:'follow',title:'Follow-up — '+c.name,sub:'Ask for a review & referrals',date:o.eventDate});});
+  const banner=`<div class="notif-banner"><div class="av">${svg(IC.today)}</div>
+    <div><div class="nt">Today's Orders</div><div class="ns">${todays.length?todays.length+' booking(s) scheduled today.':'No bookings scheduled today.'}</div></div></div>`;
+  const list=reminders.length
+    ?`<div class="card" style="padding:4px 16px;margin-top:8px">${reminders.map(r=>{
+        const col=r.kind==='today'?'#4285D4':'#E5A928';const ic=r.kind==='today'?IC.camera:IC.history;
+        return `<div class="reminder"><div class="av" style="background:${col}26;color:${col}">${svg(ic)}</div>
+          <div class="rinfo"><div class="rt">${esc(r.title)}</div><div class="rs">${esc(r.sub)}</div></div>
+          <div class="rd">${dMonY(r.date)}</div></div>`;}).join('')}</div>`
+    :emptyState('bell','You are all caught up','Daily shoot reminders and 3 & 6-month customer follow-ups will appear here.');
+  document.getElementById('notificationsBody').innerHTML=banner+
+    `<div class="title-md" style="margin:20px 0 8px">Alerts & Reminders</div>`+list;
+}
+
+/* ============ PROFILE ============ */
+function renderProfile(){
+  document.getElementById('profileBody').innerHTML=`
+    <div style="text-align:center">
+      <div class="studio-logo" style="width:84px;height:84px;font-size:36px;margin:0 auto">${esc(initial(studio.businessName))}</div>
+      <div class="body-sm" style="margin-top:8px">Logo uploads arrive in the production version</div>
+    </div>
+    <div style="height:24px"></div>
+    <div class="section-title">Business</div>
+    <div class="field"><label>Business / Studio Name</label><input id="pf-biz" value="${esc(studio.businessName)}"></div>
+    <div class="field"><label>Address</label><textarea id="pf-addr">${esc(studio.address)}</textarea></div>
+    <div class="section-title" style="margin-top:16px">Account</div>
+    <div class="field"><label>Owner Name</label><input id="pf-owner" value="${esc(studio.owner)}"></div>
+    <div class="field"><label>Email</label><input id="pf-email" value="${esc(studio.email)}"></div>
+    <div class="field"><label>Phone</label><input id="pf-phone" value="${esc(studio.phone)}"></div>
+    <div class="field"><label>New Password (leave blank to keep current)</label><input type="password" id="pf-pass"></div>
+    <button class="btn-primary" style="margin-top:16px" onclick="saveProfile()">${svg(IC.check)}Save Changes</button>
+  `;
+}
+function saveProfile(){
+  const email=(document.getElementById('pf-email').value||'').trim();
+  if(!email){toast('Email cannot be empty');return;}
+  studio.businessName=(document.getElementById('pf-biz').value||'').trim()||'ShutterBook';
+  studio.address=(document.getElementById('pf-addr').value||'').trim();
+  studio.owner=(document.getElementById('pf-owner').value||'').trim();
+  studio.email=email;studio.phone=(document.getElementById('pf-phone').value||'').trim();
+  document.getElementById('bizName').textContent=studio.businessName;
+  document.getElementById('studioLogo').textContent=initial(studio.businessName);
+  toast('Profile updated');
+}
+
+/* ============ CATEGORY CONFIGURATION ============ */
+let catEdit={name:null,color:PALETTE[0]};
+function renderCategory(){
+  const entries=Object.entries(CATEGORIES);
+  document.getElementById('categoryBody').innerHTML=entries.length
+    ?entries.map(([name,color])=>`<div class="catrow">
+        <span class="swatch" style="background:${color}"></span>
+        <span class="cn">${esc(name)}</span>
+        <button class="iconbtn" onclick="openCategoryEditor('${esc(name)}')">${svg(IC.edit)}</button>
+        <button class="iconbtn del" onclick="deleteCategory('${esc(name)}')">${svg(IC.trash)}</button>
+      </div>`).join('')
+    :emptyState('category','No categories','Add your first event category.');
+}
+function openCategoryEditor(name){
+  catEdit={name:name||null,color:name?CATEGORIES[name]:PALETTE[0]};
+  openSheet(`
+    <div class="sheet-h">${name?'Edit Category':'Add Category'}</div>
+    <div class="field"><label>Category name</label><input id="cat-name" value="${name?esc(name):''}" placeholder="e.g. Wedding"></div>
+    <div class="section-title">Colour</div>
+    <div class="palette" id="cat-palette">${PALETTE.map(c=>`<span class="po ${c===catEdit.color?'sel':''}" style="background:${c}" data-c="${c}" onclick="pickCatColor('${c}')">${svg(IC.check)}</span>`).join('')}</div>
+    <button class="btn-primary" onclick="saveCategory()">${svg(IC.check)}Save</button>
+  `);
+}
+function pickCatColor(c){catEdit.color=c;document.querySelectorAll('#cat-palette .po').forEach(p=>p.classList.toggle('sel',p.dataset.c===c));}
+function saveCategory(){
+  const name=(document.getElementById('cat-name').value||'').trim();
+  if(!name){toast('Enter a category name');return;}
+  if(catEdit.name&&catEdit.name!==name)delete CATEGORIES[catEdit.name];
+  CATEGORIES[name]=catEdit.color;
+  closeSheet();renderCategory();
+}
+function deleteCategory(name){
+  openDialog(`<h3>Delete "${esc(name)}"?</h3><p>Existing orders keep their tags, but this category won't be offered for new bookings.</p>
+    <div class="actions"><button onclick="closeSheet()">Cancel</button><button class="danger" onclick="doDeleteCategory('${esc(name)}')">Delete</button></div>`);
+}
+function doDeleteCategory(name){delete CATEGORIES[name];closeSheet();renderCategory();}
+
+/* ============ FEEDBACK / HELP ============ */
+function openFeedback(title){document.getElementById('feedbackTitle').textContent=title;renderFeedback();go('feedback');}
+function renderFeedback(){
+  document.getElementById('feedbackBody').innerHTML=`
+    <div class="title-md" style="margin-bottom:24px">We would love to hear from you</div>
+    <div class="field"><label>Name</label><input id="fb-name"></div>
+    <div class="field"><label>Email / Phone</label><input id="fb-contact"></div>
+    <div class="field"><label>Subject</label><input id="fb-subject"></div>
+    <div class="field"><label>Message</label><textarea id="fb-msg" style="min-height:120px"></textarea></div>
+    <button class="btn-primary" style="margin-top:24px" onclick="submitFeedback()">${svg(IC.send)}Submit</button>
+  `;
+}
+function submitFeedback(){
+  const ok=['fb-name','fb-contact','fb-subject','fb-msg'].every(id=>(document.getElementById(id).value||'').trim());
+  if(!ok){toast('This field is required');return;}
+  openDialog(`<h3>Thank you!</h3><p>Your message has been received. We'll get back to you soon.</p><div class="actions"><button onclick="closeSheet();goBack()">OK</button></div>`);
+}
+
+/* ============ UPGRADE PRO ============ */
+function renderUpgrade(){
+  const benefits=[
+    [IC.cloud,'Cloud Backup & Sync','Keep your studio data safe and synced across devices.'],
+    [IC.pdf,'Invoices & Reports','Generate professional invoices and revenue reports.'],
+    [IC.groups,'Team Access','Invite assistants and editors to collaborate.'],
+    [IC.sms,'Automated Reminders','Send booking and payment reminders automatically.'],
+    [IC.palette,'Advanced Branding','Custom logo, colours and client-facing galleries.'],
+  ];
+  document.getElementById('upgradeBody').innerHTML=`
+    <div class="pro-hero">
+      <div class="av">${svg(IC.premium)}</div>
+      <div class="t">ShutterBook Pro</div>
+      <div class="s">Everything you need to run a busy studio</div>
+    </div>
+    <div class="title-md" style="margin:24px 0 8px">What you get</div>
+    ${benefits.map(b=>`<div class="benefit"><div class="av">${svg(b[0])}</div><div><div class="bt">${b[1]}</div><div class="bd">${b[2]}</div></div></div>`).join('')}
+    <button class="btn-primary" style="margin-top:24px" onclick="upgradeSoon()">${svg(IC.premium)}Upgrade to Pro</button>
+    <div class="body-sm" style="text-align:center;margin-top:8px">No payment is taken in this prototype.</div>
+  `;
+}
+function upgradeSoon(){openDialog(`<h3>Coming Soon</h3><p>Pro features arrive in the production version.</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
+
+/* ============ AUTH ============ */
+function renderLogin(){
+  document.getElementById('loginBody').innerHTML=`
+    <div class="auth-av">${svg(IC.camera)}</div>
+    <div class="headline-md auth-center">ShutterBook</div>
+    <div class="body-sm auth-center" style="margin-top:4px;margin-bottom:32px">Welcome back to your studio</div>
+    <div class="field"><label>Email or Phone</label><div class="field-ico">${svg(IC.person)}<input id="lg-id" value="studio@shutterbook.app"></div></div>
+    <div class="field"><label>Password</label><div class="field-ico">${svg(IC.lock)}<input type="password" id="lg-pw" value="demo1234"><button class="field-suffix" onclick="togglePw('lg-pw',this)">${svg(IC.eye)}</button></div></div>
+    <button class="link-right" onclick="go('forgot')">Forgot Password?</button>
+    <button class="btn-primary" onclick="go('calendar')">Login</button>
+    <button class="btn-secondary" onclick="go('register')">Create a new account</button>
+  `;
+}
+function renderRegister(){
+  document.getElementById('registerBody').innerHTML=`
+    <div style="height:8px"></div>
+    <div class="headline-sm">Set up your studio</div>
+    <div class="body-sm" style="margin-top:4px;margin-bottom:16px">This information appears in your app header.</div>
+    <div class="section-title">Business details</div>
+    <div class="field"><label>Business / Studio Name</label><input id="rg-biz"></div>
+    <div class="field"><label>Address (optional)</label><textarea id="rg-addr"></textarea></div>
+    <div class="field"><label>Owner Name (optional)</label><input id="rg-owner"></div>
+    <div class="section-title" style="margin-top:16px">Account</div>
+    <div class="field"><label>Email</label><input id="rg-email"></div>
+    <div class="field"><label>Phone</label><input id="rg-phone"></div>
+    <div class="field"><label>Password</label><input type="password" id="rg-pw"></div>
+    <div class="field"><label>Confirm Password</label><input type="password" id="rg-pw2"></div>
+    <div id="rg-err" class="auth-err" style="display:none"></div>
+    <button class="btn-primary" style="margin-top:16px" onclick="doRegister()">Register</button>
+    <button class="btn-ghost" onclick="go('login')">Already have an account? Login</button>
+  `;
+}
+function doRegister(){
+  const err=document.getElementById('rg-err');const fail=m=>{err.textContent=m;err.style.display='block';};
+  const biz=(document.getElementById('rg-biz').value||'').trim();
+  const email=(document.getElementById('rg-email').value||'').trim();
+  const pw=document.getElementById('rg-pw').value,pw2=document.getElementById('rg-pw2').value;
+  if(!biz||!email||!pw)return fail('This field is required');
+  if(pw!==pw2)return fail('Passwords do not match');
+  studio.businessName=biz;studio.email=email;
+  document.getElementById('bizName').textContent=biz;document.getElementById('studioLogo').textContent=initial(biz);
+  go('login');toast('Account created — please log in');
+}
+let forgotStep=0;
+function renderForgot(){
+  forgotStep=0;drawForgot();
+}
+function drawForgot(){
+  const steps=[
+    `<div class="title-lg">Enter your account email</div>
+     <div class="field" style="margin-top:16px"><label>Email</label><input id="fg-email" value="studio@shutterbook.app"></div>
+     <button class="btn-primary" onclick="forgotNext()">Verify</button>`,
+    `<div class="title-lg">Enter OTP</div>
+     <div class="body-md" style="margin-top:8px">Enter the 6-digit code sent to your email</div>
+     <div class="body-sm" style="font-style:italic;margin-top:4px">(Prototype mode: the code is 123456)</div>
+     <div class="field" style="margin-top:16px"><label>OTP</label><input id="fg-otp" maxlength="6" placeholder="123456"></div>
+     <button class="btn-primary" onclick="forgotNext()">Verify</button>`,
+    `<div class="title-lg">Reset Password</div>
+     <div class="field" style="margin-top:16px"><label>New Password</label><input type="password" id="fg-pw"></div>
+     <div class="field"><label>Confirm Password</label><input type="password" id="fg-pw2"></div>
+     <button class="btn-primary" onclick="forgotNext()">Reset Password</button>`
+  ];
+  document.getElementById('forgotBody').innerHTML=`<div style="height:16px"></div>${steps[forgotStep]}<div id="fg-err" class="auth-err" style="display:none"></div>`;
+}
+function forgotNext(){
+  const err=()=>document.getElementById('fg-err');const fail=m=>{const e=err();e.textContent=m;e.style.display='block';};
+  if(forgotStep===1){const otp=(document.getElementById('fg-otp').value||'').trim();if(otp!=='123456')return fail('Incorrect OTP. Try again.');}
+  if(forgotStep===2){const p=document.getElementById('fg-pw').value,p2=document.getElementById('fg-pw2').value;
+    if(!p)return fail('This field is required');if(p!==p2)return fail('Passwords do not match');
+    go('login');toast('Password reset — please log in');return;}
+  forgotStep++;drawForgot();
+}
+function togglePw(id,btn){const el=document.getElementById(id);const show=el.type==='password';el.type=show?'text':'password';btn.innerHTML=svg(show?IC.eyeOff:IC.eye);}
+
+/* ============ Shared ============ */
+const EMPTY_ICONS={
+  receipt:IC.pdf,
+  people:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>',
+  camera:IC.camera, event:IC.event, bell:IC.bell, category:IC.category
+};
+function emptyState(icon,title,msg){
+  return `<div class="empty"><div class="circ">${svg(EMPTY_ICONS[icon]||IC.event)}</div>
+    <div class="e-title">${title}</div>${msg?`<div class="e-msg">${msg}</div>`:''}</div>`;
+}
+const overlay=document.getElementById('overlay'),sheetEl=document.getElementById('sheet'),modalEl=document.getElementById('modal');
+function openSheet(html){modalEl.style.display='none';sheetEl.style.display='block';sheetEl.innerHTML='<div class="grab"></div>'+html;overlay.classList.add('open');sheetEl.scrollTop=0;}
+function openDialog(html){sheetEl.style.display='none';modalEl.style.display='block';modalEl.innerHTML=html;overlay.classList.add('open');}
+function closeSheet(){overlay.classList.remove('open');}
+function refresh(){renderDashboard();
+  if(document.getElementById('page-orders').classList.contains('active'))renderOrders();
+  if(document.getElementById('page-customers').classList.contains('active'))renderCustomers();
+  if(document.getElementById('page-calendar').classList.contains('active'))renderCalendar();
+  if(document.getElementById('page-pipeline').classList.contains('active'))renderBoard();
+}
+let snackTimer=null;
+function toast(msg){const s=document.getElementById('snackbar');s.textContent=msg;s.classList.add('show');clearTimeout(snackTimer);snackTimer=setTimeout(()=>s.classList.remove('show'),2600);}
+
+/* ---- Boot: Splash → Login (matches SplashScreen → LoginScreen) ---- */
+renderDashboard();          // prime header notification badge
+go('splash');
+setTimeout(()=>go('login'),1200);
+</script>
+</body>
+</html>

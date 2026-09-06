@@ -5,27 +5,50 @@ import '../../providers/category_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
-import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
-import '../../utils/format.dart';
 import '../../utils/pipeline_status.dart';
-import '../../widgets/common/app_amount_display.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_search_bar.dart';
-import '../../widgets/common/app_status_badge.dart';
-import '../payments/add_payment_sheet.dart';
-import '../pipeline/pipeline_screen.dart';
+import '../../widgets/common/order_card.dart';
 
 /// Filter state for the Orders list.
 class _OrderFilters {
   String? category;
   PipelineStatus? status;
   String payment; // 'all' | 'paid' | 'pending'
+  String range = 'all'; // 'all' | 'today' | 'month' | '3m'
 
   _OrderFilters({this.payment = 'all'});
 
+  /// The filter-sheet filters (category/status/payment); the time range chips
+  /// are shown separately and are not counted here.
   bool get isActive => category != null || status != null || payment != 'all';
+
+  /// Whether the order's event date falls within the selected time range.
+  bool inRange(DateTime d) {
+    final n = DateTime.now();
+    switch (range) {
+      case 'today':
+        return d.year == n.year && d.month == n.month && d.day == n.day;
+      case 'month':
+        return d.year == n.year && d.month == n.month;
+      case '3m':
+        final start = DateTime(n.year, n.month - 1, 1);
+        final end = DateTime(n.year, n.month + 2, 0, 23, 59, 59);
+        return !d.isBefore(start) && !d.isAfter(end);
+      default:
+        return true;
+    }
+  }
 }
+
+/// The order range chips, in display order.
+const _rangeOptions = [
+  ('all', 'All'),
+  ('today', 'Today'),
+  ('month', 'This Month'),
+  ('3m', '3 Months'),
+];
 
 class OrdersScreen extends ConsumerStatefulWidget {
   /// When true (from Dashboard "Pending Payments"), pre-filters to orders with
@@ -64,6 +87,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       final paid = _paidFor(o, payments);
       final balance = o.totalAmount - paid;
 
+      if (!_filters.inRange(o.eventDate)) return false;
       if (_filters.category != null &&
           !o.eventTypes.contains(_filters.category)) {
         return false;
@@ -93,25 +117,34 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('Orders',
-                        style: Theme.of(context).textTheme.headlineMedium),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const PipelineScreen()),
-                    ),
-                    icon: const Icon(Icons.view_kanban_outlined, size: 18),
-                    label: const Text('Pipeline'),
-                  ),
-                ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Orders',
+                    style: Theme.of(context).textTheme.headlineMedium),
               ),
               AppSearchBar(
                 onChanged: (v) => setState(() => _query = v),
                 filterActive: _filters.isActive,
                 onFilterTap: _openFilters,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _rangeOptions.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, i) {
+                    final (value, label) = _rangeOptions[i];
+                    final selected = _filters.range == value;
+                    return ChoiceChip(
+                      label: Text(label),
+                      selected: selected,
+                      onSelected: (_) =>
+                          setState(() => _filters.range = value),
+                    );
+                  },
+                ),
               ),
             ],
           ),
@@ -146,7 +179,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                   itemBuilder: (context, i) {
                     final order = visible[i];
                     final paid = _paidFor(order, payments);
-                    return _OrderCard(
+                    return OrderCard(
                       order: order,
                       customerName:
                           customerNotifier.byId(order.customerId)?.name ??
@@ -237,110 +270,3 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 }
 
-class _OrderCard extends ConsumerWidget {
-  final Order order;
-  final String customerName;
-  final String customerPhone;
-  final double paid;
-
-  const _OrderCard({
-    required this.order,
-    required this.customerName,
-    required this.customerPhone,
-    required this.paid,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final categoryNotifier = ref.watch(categoryProvider.notifier);
-    final balance = order.totalAmount - paid;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outline),
-        boxShadow: theme.brightness == Brightness.light
-            ? [
-                BoxShadow(
-                  color: AppColors.primaryDark.withValues(alpha: 0.05),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ]
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(customerName, style: theme.textTheme.titleMedium),
-                    if (customerPhone.isNotEmpty)
-                      Text(customerPhone, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              AppStatusBadge(
-                label: order.pipelineStatus.label,
-                color: order.pipelineStatus.color,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: order.eventTypes
-                .map((t) => AppStatusBadge(
-                    label: t, color: categoryNotifier.colorFor(t)))
-                .toList(),
-          ),
-          const SizedBox(height: 10),
-          _iconRow(theme, Icons.event_outlined,
-              Fmt.dayMonthYear.format(order.eventDate)),
-          if (order.venue != null && order.venue!.isNotEmpty)
-            _iconRow(theme, Icons.place_outlined, order.venue!),
-          const Divider(height: 20),
-          AppAmountRow(label: 'Total', amount: order.totalAmount),
-          AppAmountRow(label: 'Paid', amount: paid),
-          AppAmountRow(label: 'Balance', amount: balance, isBalance: true),
-          if (balance > 0) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add Payment'),
-                onPressed: () =>
-                    showAddPaymentSheet(context, order, paid: paid),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _iconRow(ThemeData theme, IconData icon, String text) => Padding(
-        padding: const EdgeInsets.only(top: 3),
-        child: Row(
-          children: [
-            Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(text,
-                  style: theme.textTheme.bodySmall,
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-      );
-}

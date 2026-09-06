@@ -32,4 +32,23 @@ class FeedbackEntry extends HiveObject {
     required this.message,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
+
+  factory FeedbackEntry.fromJson(Map<String, dynamic> json) => FeedbackEntry(
+        id: json['id'] as String,
+        name: (json['name'] as String?) ?? '',
+        contact: (json['contact'] as String?) ?? '',
+        subject: (json['subject'] as String?) ?? '',
+        message: (json['message'] as String?) ?? '',
+        createdAt: json['createdAt'] != null
+            ? DateTime.parse(json['createdAt'] as String)
+            : null,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'contact': contact,
+        'subject': subject,
+        'message': message,
+      };
 }

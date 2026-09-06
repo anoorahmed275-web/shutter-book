@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api_client.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_section_title.dart';
@@ -52,18 +53,102 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
       return;
     }
-    ref.read(authRepositoryProvider).updateProfile(
-          user,
-          businessName: _businessName.text.trim(),
-          name: _name.text.trim(),
-          address: _address.text.trim(),
-          email: _email.text.trim(),
-          phone: _phone.text.trim(),
-          newPassword: _newPassword.text,
+    // Changing the email requires re-verifying it via an OTP (prototype: 1234).
+    if (_email.text.trim() != (user.email)) {
+      _showEmailOtpDialog();
+      return;
+    }
+    _commit();
+  }
+
+  Future<void> _commit() async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    try {
+      await ref.read(authRepositoryProvider).updateProfile(
+            businessName: _businessName.text.trim(),
+            name: _name.text.trim(),
+            address: _address.text.trim(),
+            email: _email.text.trim(),
+            phone: _phone.text.trim(),
+            newPassword: _newPassword.text,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Profile updated')));
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Network error. Try again.')),
         );
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Profile updated')));
-    Navigator.of(context).pop();
+      }
+    }
+  }
+
+  /// Email-change verification dialog. Prototype code is 1234.
+  void _showEmailOtpDialog() {
+    final otp = TextEditingController();
+    String? error;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Verify your email'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Enter the 4-digit code sent to ${_email.text.trim()}',
+                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Text('(Prototype mode: the code is 1234)',
+                  style: Theme.of(dialogContext)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(fontStyle: FontStyle.italic)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: otp,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                decoration: InputDecoration(
+                  labelText: 'OTP',
+                  hintText: '1234',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  await ref.read(authRepositoryProvider).verifyOtp(
+                      _email.text.trim(), otp.text.trim(), 'email_change');
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                  _commit();
+                } on ApiException catch (e) {
+                  setDialog(() => error = e.message);
+                } catch (_) {
+                  setDialog(() => error = 'Network error. Try again.');
+                }
+              },
+              child: const Text('Verify'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override

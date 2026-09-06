@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/hive_boxes.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_colors.dart';
 import '../auth/login_screen.dart';
+import '../profile/profile_screen.dart';
 import 'category_config_screen.dart';
 import 'feedback_screen.dart';
-import 'notifications_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'upgrade_pro_screen.dart';
 
 const _shareMessage =
-    'Check out ShutterBook — Photography Studio Management App.';
+    'Check out PVG App — Photography Studio Management App.';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -19,7 +21,6 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    final locale = ref.watch(localeProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -33,29 +34,45 @@ class SettingsScreen extends ConsumerWidget {
               highlight: true,
               onTap: () => _push(context, const UpgradeProScreen())),
 
+          _sectionLabel(context, 'Account'),
+          _tile(context,
+              icon: Icons.person_outline,
+              title: 'Profile',
+              subtitle: ref.watch(currentUserProvider)?.displayBusinessName ??
+                  'PVG App',
+              onTap: () => _push(context, const ProfileScreen())),
+
           _sectionLabel(context, 'Appearance'),
           _tile(context,
               icon: Icons.palette_outlined,
               title: 'Theme',
               subtitle: themeMode == ThemeMode.dark ? 'Dark' : 'Light',
               onTap: () => _showThemeDialog(context, ref, themeMode)),
-          _tile(context,
-              icon: Icons.language,
-              title: 'Language',
-              subtitle: locale.languageCode == 'kn' ? 'ಕನ್ನಡ (Kannada)' : 'English',
-              onTap: () => _showLanguageDialog(context, ref, locale)),
 
           _sectionLabel(context, 'Studio'),
           _tile(context,
               icon: Icons.category_outlined,
-              title: 'Category Configuration',
-              subtitle: 'Manage event types & colours',
+              title: 'Type Configuration',
+              subtitle: 'Manage booking types & colours',
               onTap: () => _push(context, const CategoryConfigScreen())),
-          _tile(context,
-              icon: Icons.notifications_outlined,
-              title: 'Notifications',
-              subtitle: 'Reminders & alerts',
-              onTap: () => _push(context, const NotificationsScreen())),
+          Builder(builder: (context) {
+            final on = ref.watch(notificationsEnabledProvider);
+            return SwitchListTile(
+              secondary: const CircleAvatar(
+                backgroundColor: AppColors.primaryLight,
+                child: Icon(Icons.notifications_outlined,
+                    color: AppColors.primary, size: 20),
+              ),
+              title: const Text('Allow Notifications',
+                  style: TextStyle(fontWeight: FontWeight.w500)),
+              subtitle: Text(on
+                  ? 'Reminders & alerts are on'
+                  : 'Reminders & alerts are off'),
+              value: on,
+              onChanged: (v) =>
+                  ref.read(notificationsEnabledProvider.notifier).set(v),
+            );
+          }),
 
           _sectionLabel(context, 'More'),
           _tile(context,
@@ -150,30 +167,6 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _showLanguageDialog(
-      BuildContext context, WidgetRef ref, Locale current) {
-    showDialog(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Language'),
-        children: [
-          for (final entry in const {'en': 'English', 'kn': 'ಕನ್ನಡ (Kannada)'}.entries)
-            RadioListTile<String>(
-              title: Text(entry.value),
-              value: entry.key,
-              // ignore: deprecated_member_use
-              groupValue: current.languageCode,
-              // ignore: deprecated_member_use
-              onChanged: (v) {
-                ref.read(localeProvider.notifier).setLocale(Locale(v!));
-                Navigator.of(ctx).pop();
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _shareApp(BuildContext context) async {
     // Offline prototype: no share_plus dependency, so we copy the invite text
     // to the clipboard and confirm. Swap in a native share sheet in production.
@@ -205,9 +198,15 @@ class SettingsScreen extends ConsumerWidget {
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.of(ctx).pop();
+              // Blacklist the refresh token + clear secure storage, drop the
+              // local mirror so another account can't see stale data, then
+              // clear the session.
+              await ref.read(authRepositoryProvider).logout();
+              await clearDataBoxes();
               ref.read(sessionProvider.notifier).logout();
+              if (!context.mounted) return;
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
                 (route) => false,

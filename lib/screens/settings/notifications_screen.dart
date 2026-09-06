@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/reminder_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
 import '../../widgets/common/app_empty_state.dart';
@@ -86,8 +87,21 @@ class NotificationsScreen extends ConsumerWidget {
                     ),
                     title: Text(r.title),
                     subtitle: Text(r.subtitle),
-                    trailing: Text(Fmt.dayMonth.format(r.when),
-                        style: theme.textTheme.bodySmall),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(Fmt.dayMonth.format(r.when),
+                            style: theme.textTheme.bodySmall),
+                        IconButton(
+                          tooltip: 'Dismiss',
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => ref
+                              .read(dismissedRemindersProvider.notifier)
+                              .dismiss(r.id),
+                        ),
+                      ],
+                    ),
                   ),
                 )),
         ],

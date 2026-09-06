@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/customer.dart';
 import '../../models/order.dart';
@@ -7,12 +8,10 @@ import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/format.dart';
-import '../../widgets/common/app_amount_display.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_search_bar.dart';
-import '../../widgets/common/app_status_badge.dart';
-import '../payments/add_payment_sheet.dart';
+import '../../widgets/common/whatsapp_icon.dart';
+import 'customer_detail_screen.dart';
 
 class CustomersScreen extends ConsumerStatefulWidget {
   /// When true (legacy tap-through), only customers with an outstanding
@@ -27,7 +26,6 @@ class CustomersScreen extends ConsumerStatefulWidget {
 
 class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   String _query = '';
-  String? _expandedId;
 
   @override
   Widget build(BuildContext context) {
@@ -91,17 +89,14 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   itemCount: visible.length,
                   itemBuilder: (context, i) {
                     final customer = visible[i];
-                    final custOrders = orders
-                        .where((o) => o.customerId == customer.id)
-                        .toList()
-                      ..sort((a, b) => b.eventDate.compareTo(a.eventDate));
                     return _CustomerCard(
                       customer: customer,
-                      orders: custOrders,
-                      paidFor: paidFor,
-                      expanded: _expandedId == customer.id,
-                      onToggle: () => setState(() => _expandedId =
-                          _expandedId == customer.id ? null : customer.id),
+                      onOpen: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CustomerDetailScreen(customerId: customer.id),
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -117,36 +112,38 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   }
 }
 
-class _CustomerCard extends ConsumerWidget {
-  final Customer customer;
-  final List<Order> orders;
-  final double Function(Order) paidFor;
-  final bool expanded;
-  final VoidCallback onToggle;
+/// WhatsApp brand green — used only for the share-to-WhatsApp action.
+const _whatsappGreen = Color(0xFF25D366);
 
-  const _CustomerCard({
-    required this.customer,
-    required this.orders,
-    required this.paidFor,
-    required this.expanded,
-    required this.onToggle,
-  });
+/// A customer list card: avatar, name, phone and Call / WhatsApp actions.
+/// Tapping the card opens the shared customer detail. Mirrors the HTML
+/// `customerCard`.
+class _CustomerCard extends StatelessWidget {
+  final Customer customer;
+  final VoidCallback onOpen;
+
+  const _CustomerCard({required this.customer, required this.onOpen});
+
+  String get _initials {
+    final n = customer.name.trim();
+    return n.isEmpty ? '?' : n[0].toUpperCase();
+  }
+
+  /// No url_launcher in this offline build — copy the number and toast, the
+  /// same pattern used for the WhatsApp invoice share.
+  void _contact(BuildContext context, String verb) {
+    if (customer.phone.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: customer.phone));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$verb — number copied: ${customer.phone}')),
+    );
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final categoryNotifier = ref.watch(categoryProvider.notifier);
-    final totalAmount = orders.fold(0.0, (s, o) => s + o.totalAmount);
-    final totalPaid = orders.fold(0.0, (s, o) => s + paidFor(o));
-    final totalBalance = totalAmount - totalPaid;
-    final categories =
-        orders.expand((o) => o.eventTypes).toSet().toList();
-    final outstandingOrders =
-        orders.where((o) => o.totalAmount - paidFor(o) > 0).toList();
-
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
@@ -161,191 +158,56 @@ class _CustomerCard extends ConsumerWidget {
               ]
             : null,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: orders.isEmpty ? null : onToggle,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppColors.primaryLight,
+                child: Text(_initials,
+                    style: const TextStyle(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(customer.name,
-                              style: theme.textTheme.titleMedium),
-                          Text(customer.phone,
-                              style: theme.textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                    if (orders.isNotEmpty)
-                      Icon(expanded ? Icons.expand_less : Icons.expand_more,
-                          color: theme.colorScheme.onSurfaceVariant),
+                    Text(customer.name,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    if (customer.phone.isNotEmpty)
+                      Text(customer.phone, style: theme.textTheme.bodySmall),
                   ],
                 ),
-                if (categories.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: categories
-                        .map((t) => AppStatusBadge(
-                            label: t, color: categoryNotifier.colorFor(t)))
-                        .toList(),
+              ),
+              // Call action.
+              IconButton(
+                tooltip: 'Call',
+                onPressed: () => _contact(context, 'Call'),
+                icon: const Icon(Icons.phone, color: AppColors.primary),
+              ),
+              // WhatsApp action.
+              Material(
+                color: _whatsappGreen,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _contact(context, 'WhatsApp'),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: WhatsAppIcon(size: 20),
                   ),
-                ],
-                if (orders.isNotEmpty) ...[
-                  const Divider(height: 22),
-                  AppAmountRow(label: 'Amount', amount: totalAmount),
-                  AppAmountRow(
-                      label: 'Balance',
-                      amount: totalBalance,
-                      isBalance: true),
-                ] else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text('No orders yet',
-                        style: theme.textTheme.bodySmall),
-                  ),
-              ],
-            ),
-          ),
-
-          // Fully-paid / Add Payment CTA row.
-          if (orders.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            if (totalBalance <= 0)
-              const AppStatusBadge(
-                  label: 'Fully Paid', color: AppColors.success)
-            else
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add Payment'),
-                  onPressed: () => _onAddPayment(context, outstandingOrders),
                 ),
               ),
-          ],
-
-          // Expanded per-order detail.
-          if (expanded)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                children: [
-                  for (final o in orders)
-                    _OrderRow(
-                        order: o,
-                        paid: paidFor(o),
-                        colorFor: categoryNotifier.colorFor),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _onAddPayment(BuildContext context, List<Order> outstanding) {
-    if (outstanding.length == 1) {
-      showAddPaymentSheet(context, outstanding.first, paid: paidFor(outstanding.first));
-      return;
-    }
-    // Multiple outstanding orders — let the user choose which one.
-    showModalBottomSheet(
-      context: context,
-      builder: (_) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Which order?', style: TextStyle(fontSize: 16)),
-            ),
-            for (final o in outstanding)
-              ListTile(
-                title: Text(o.eventTypes.isNotEmpty
-                    ? o.eventTypes.join(', ')
-                    : 'Booking'),
-                subtitle: Text(Fmt.dayMonthYear.format(o.eventDate)),
-                trailing: Text(
-                    Fmt.money(o.totalAmount - paidFor(o)),
-                    style: const TextStyle(color: AppColors.danger)),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  showAddPaymentSheet(context, o, paid: paidFor(o));
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OrderRow extends StatelessWidget {
-  final Order order;
-  final double paid;
-  final Color Function(String) colorFor;
-
-  const _OrderRow(
-      {required this.order, required this.paid, required this.colorFor});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final balance = order.totalAmount - paid;
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  children: order.eventTypes
-                      .map((t) => Text('#$t',
-                          style:
-                              TextStyle(fontSize: 12, color: colorFor(t))))
-                      .toList(),
-                ),
-              ),
-              Text(Fmt.dayMonthYear.format(order.eventDate),
-                  style: theme.textTheme.bodySmall),
             ],
           ),
-          if (order.venue != null && order.venue!.isNotEmpty)
-            Text(order.venue!, style: theme.textTheme.bodySmall),
-          const SizedBox(height: 6),
-          AppAmountRow(label: 'Total', amount: order.totalAmount),
-          AppAmountRow(label: 'Paid', amount: paid),
-          AppAmountRow(label: 'Balance', amount: balance, isBalance: true),
-          if (balance > 0) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add Payment'),
-                onPressed: () =>
-                    showAddPaymentSheet(context, order, paid: paid),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

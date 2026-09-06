@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Central palette for ShutterBook.
+/// Central palette for PVG App.
 ///
 /// Brand identity is **Purple + White**. Purple stays the constant accent in
 /// both light and dark mode; surfaces/backgrounds flip around it.

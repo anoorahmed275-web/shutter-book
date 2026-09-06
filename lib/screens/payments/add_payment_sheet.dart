@@ -38,10 +38,17 @@ class _AddPaymentForm extends ConsumerStatefulWidget {
 class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
   final _amount = TextEditingController();
   DateTime _date = DateTime.now();
-  PaymentType _type = PaymentType.balance;
+  String _method = 'Cash';
   String? _error;
 
   double get _balance => widget.order.totalAmount - widget.paid;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pre-fill with the outstanding balance, like the HTML form.
+    _amount.text = _balance > 0 ? _balance.round().toString() : '';
+  }
 
   @override
   void dispose() {
@@ -73,8 +80,9 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
     ref.read(paymentProvider.notifier).add(
           orderId: widget.order.id,
           amount: amount,
-          type: _type,
+          type: PaymentType.balance,
           date: _date,
+          method: _method,
         );
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -149,22 +157,22 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<PaymentType>(
-                  initialValue: _type,
-                  decoration: const InputDecoration(labelText: 'Type'),
-                  items: const [
-                    DropdownMenuItem(
-                        value: PaymentType.advance, child: Text('Advance')),
-                    DropdownMenuItem(
-                        value: PaymentType.balance, child: Text('Balance')),
-                  ],
-                  onChanged: (v) =>
-                      setState(() => _type = v ?? PaymentType.balance),
-                ),
-              ),
             ],
+          ),
+          AppSpacing.gapMd,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Payment Method', style: theme.textTheme.bodySmall),
+          ),
+          const SizedBox(height: 6),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'Cash', label: Text('Cash')),
+              ButtonSegment(value: 'UPI', label: Text('UPI')),
+            ],
+            selected: {_method},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _method = s.first),
           ),
           if (_error != null) ...[
             AppSpacing.gapSm,

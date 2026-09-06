@@ -45,7 +45,7 @@ class UpgradeProScreen extends StatelessWidget {
                       color: AppColors.primary, size: 34),
                 ),
                 SizedBox(height: 12),
-                Text('ShutterBook Pro',
+                Text('PVG App Pro',
                     style: TextStyle(
                         color: AppColors.white,
                         fontSize: 24,

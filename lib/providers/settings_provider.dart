@@ -30,19 +30,38 @@ final themeModeProvider =
     StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
         (ref) => ThemeModeNotifier());
 
-/// Persisted locale — English or Kannada only, per spec.
-class LocaleNotifier extends StateNotifier<Locale> {
-  LocaleNotifier()
-      : super(Locale(_settingsBox.get('locale', defaultValue: 'en')));
+/// Whether reminder notifications are enabled. Defaults to on.
+class NotificationsEnabledNotifier extends StateNotifier<bool> {
+  NotificationsEnabledNotifier()
+      : super(_settingsBox.get('notifyEnabled', defaultValue: true) as bool);
 
-  void setLocale(Locale locale) {
-    state = locale;
-    _settingsBox.put('locale', locale.languageCode);
+  void set(bool value) {
+    state = value;
+    _settingsBox.put('notifyEnabled', value);
   }
 }
 
-final localeProvider =
-    StateNotifierProvider<LocaleNotifier, Locale>((ref) => LocaleNotifier());
+final notificationsEnabledProvider =
+    StateNotifierProvider<NotificationsEnabledNotifier, bool>(
+        (ref) => NotificationsEnabledNotifier());
+
+/// Ids of reminders the user has dismissed, persisted so they stay hidden.
+class DismissedRemindersNotifier extends StateNotifier<Set<String>> {
+  DismissedRemindersNotifier()
+      : super((_settingsBox.get('dismissedReminders', defaultValue: <String>[])
+                as List)
+            .cast<String>()
+            .toSet());
+
+  void dismiss(String id) {
+    state = {...state, id};
+    _settingsBox.put('dismissedReminders', state.toList());
+  }
+}
+
+final dismissedRemindersProvider =
+    StateNotifierProvider<DismissedRemindersNotifier, Set<String>>(
+        (ref) => DismissedRemindersNotifier());
 
 /// Active session — holds the logged-in user's id, or null if logged out.
 /// Checked by the Splash screen to decide Home vs Login.

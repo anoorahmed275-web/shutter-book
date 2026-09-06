@@ -26,4 +26,16 @@ class Category extends HiveObject {
   });
 
   Color get color => Color(colorValue);
+
+  factory Category.fromJson(Map<String, dynamic> json) => Category(
+        id: json['id'] as String,
+        name: (json['name'] as String?) ?? '',
+        colorValue: (json['colorValue'] as num).toInt(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'colorValue': colorValue,
+      };
 }

@@ -2,15 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/order.dart';
 import 'customer_provider.dart';
 import 'order_provider.dart';
+import 'settings_provider.dart';
 
 /// A single reminder/alert surfaced in the Notifications screen.
 class ReminderItem {
+  /// Stable id (order + kind) so a dismissal sticks across rebuilds.
+  final String id;
   final String title;
   final String subtitle;
   final DateTime when;
   final ReminderKind kind;
 
   const ReminderItem({
+    required this.id,
     required this.title,
     required this.subtitle,
     required this.when,
@@ -49,8 +53,11 @@ final todaysOrdersProvider = Provider<List<Order>>((ref) {
     ..sort((a, b) => a.eventDate.compareTo(b.eventDate));
 });
 
-/// All reminders for the Notifications screen.
+/// All reminders for the Notifications screen. Returns nothing when
+/// notifications are disabled, and hides any the user has dismissed.
 final remindersProvider = Provider<List<ReminderItem>>((ref) {
+  if (!ref.watch(notificationsEnabledProvider)) return [];
+  final dismissed = ref.watch(dismissedRemindersProvider);
   final orders = ref.watch(orderProvider);
   final customerNotifier = ref.watch(customerProvider.notifier);
   final now = DateTime.now();
@@ -63,6 +70,7 @@ final remindersProvider = Provider<List<ReminderItem>>((ref) {
   // Today's shoots.
   for (final o in orders.where((o) => _sameDay(o.eventDate, now))) {
     items.add(ReminderItem(
+      id: 'today-${o.id}',
       title: "Today's shoot: ${nameFor(o.customerId)}",
       subtitle: o.eventTypes.isNotEmpty ? o.eventTypes.join(', ') : 'Booking',
       when: o.eventDate,
@@ -78,6 +86,7 @@ final remindersProvider = Provider<List<ReminderItem>>((ref) {
       final diff = today.difference(DateTime(target.year, target.month, target.day)).inDays;
       if (diff >= 0 && diff < _config.followUpWindowDays) {
         items.add(ReminderItem(
+          id: 'fu-$months-${o.id}',
           title: '$months-month follow-up: ${nameFor(o.customerId)}',
           subtitle:
               'Reconnect about their ${o.eventTypes.isNotEmpty ? o.eventTypes.first : 'event'}',
@@ -89,5 +98,5 @@ final remindersProvider = Provider<List<ReminderItem>>((ref) {
   }
 
   items.sort((a, b) => a.when.compareTo(b.when));
-  return items;
+  return items.where((i) => !dismissed.contains(i.id)).toList();
 });

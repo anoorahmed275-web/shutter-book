@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_provider.dart';
 import '../providers/reminder_provider.dart';
 import '../theme/app_colors.dart';
-import '../screens/profile/profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/settings/notifications_screen.dart';
 import 'common/studio_logo.dart';
@@ -18,7 +17,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     final theme = Theme.of(context);
     final user = ref.watch(currentUserProvider);
     final reminders = ref.watch(remindersProvider);
-    final businessName = user?.displayBusinessName ?? 'ShutterBook';
+    final businessName = user?.displayBusinessName ?? 'PVG App';
 
     return AppBar(
       automaticallyImplyLeading: false,
@@ -55,13 +54,6 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
           tooltip: 'Settings',
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SettingsScreen()),
-          ),
-        ),
-        IconButton(
-          icon: const Icon(Icons.account_circle_outlined),
-          tooltip: 'Profile',
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ProfileScreen()),
           ),
         ),
         const SizedBox(width: 4),

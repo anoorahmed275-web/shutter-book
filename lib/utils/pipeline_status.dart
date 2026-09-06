@@ -9,10 +9,6 @@ extension PipelineStatusLabel on PipelineStatus {
     switch (this) {
       case PipelineStatus.booked:
         return 'Booked';
-      case PipelineStatus.shootDone:
-        return 'Shoot Done';
-      case PipelineStatus.editing:
-        return 'Editing';
       case PipelineStatus.ready:
         return 'Ready';
       case PipelineStatus.delivered:
@@ -23,15 +19,11 @@ extension PipelineStatusLabel on PipelineStatus {
   Color get color {
     switch (this) {
       case PipelineStatus.booked:
-        return AppColors.info;
-      case PipelineStatus.shootDone:
-        return AppColors.primary;
-      case PipelineStatus.editing:
-        return AppColors.warning;
+        return AppColors.info; // #4285D4
       case PipelineStatus.ready:
         return const Color(0xFF9C5FC9);
       case PipelineStatus.delivered:
-        return AppColors.success;
+        return AppColors.success; // #2EAF62
     }
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/sync_provider.dart';
+import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/common/app_button.dart';
@@ -21,6 +23,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+  bool _busy = false;
   String? _error;
 
   @override
@@ -30,19 +33,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_busy) return;
     setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
     final repo = ref.read(authRepositoryProvider);
-    final user = repo.login(_identifier.text.trim(), _password.text);
-    if (user == null) {
-      setState(() => _error = 'Invalid credentials. Please try again.');
-      return;
+    try {
+      final user = await repo.login(_identifier.text.trim(), _password.text);
+      ref.read(sessionProvider.notifier).login(user.id);
+      // Pull this owner's data into the local mirror before showing the app.
+      await syncAllData(ref);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainShell()),
+      );
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Network error. Is the server running?');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    ref.read(sessionProvider.notifier).login(user.id);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const MainShell()),
-    );
   }
 
   @override
@@ -58,18 +72,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 const SizedBox(height: 40),
                 const Center(
-                  child: CircleAvatar(
-                    radius: 36,
-                    backgroundColor: AppColors.primary,
-                    child: Icon(Icons.camera_alt_rounded,
-                        color: AppColors.white, size: 34),
+                  child: Image(
+                    image: AssetImage('assets/images/app_logo.jpg'),
+                    width: 140,
+                    height: 140,
                   ),
                 ),
                 AppSpacing.gapLg,
-                Text('ShutterBook',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium),
-                const SizedBox(height: 4),
                 Text('Welcome back to your studio',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall),
@@ -78,6 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _identifier,
                   decoration: const InputDecoration(
                     labelText: 'Email or Phone',
+                    hintText: 'studio@pvgapp.com',
                     prefixIcon: Icon(Icons.person_outline, size: 20),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
@@ -90,6 +100,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   obscureText: _obscure,
                   decoration: InputDecoration(
                     labelText: 'Password',
+                    hintText: 'Enter your password',
                     prefixIcon: const Icon(Icons.lock_outline, size: 20),
                     suffixIcon: IconButton(
                       icon: Icon(_obscure
@@ -117,7 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 AppSpacing.gapSm,
-                AppButton(label: 'Login', onPressed: _submit),
+                AppButton(label: _busy ? 'Logging in…' : 'Login', onPressed: _submit),
                 AppSpacing.gapMd,
                 AppButton(
                   label: 'Create a new account',
