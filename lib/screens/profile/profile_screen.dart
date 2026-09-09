@@ -58,7 +58,68 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _showEmailOtpDialog();
       return;
     }
+    // Changing the password also requires OTP verification (prototype: 1234).
+    if (_newPassword.text.isNotEmpty) {
+      _showPasswordOtpDialog();
+      return;
+    }
     _commit();
+  }
+
+  /// Password-change verification dialog. Prototype code is 1234.
+  void _showPasswordOtpDialog() {
+    final otp = TextEditingController();
+    String? error;
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Verify password change'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Enter the 4-digit code to confirm your new password',
+                  style: Theme.of(dialogContext).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              Text('(Prototype mode: the code is 1234)',
+                  style: Theme.of(dialogContext)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(fontStyle: FontStyle.italic)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: otp,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                decoration: InputDecoration(
+                  labelText: 'OTP',
+                  hintText: '1234',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (otp.text.trim() != '1234') {
+                  setDialog(() => error = 'Invalid code');
+                  return;
+                }
+                Navigator.of(dialogContext).pop();
+                _commit();
+              },
+              child: const Text('Verify'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _commit() async {

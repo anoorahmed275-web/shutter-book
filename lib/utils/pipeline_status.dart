@@ -8,11 +8,11 @@ extension PipelineStatusLabel on PipelineStatus {
   String get label {
     switch (this) {
       case PipelineStatus.booked:
-        return 'Booked';
+        return 'Booking';
       case PipelineStatus.ready:
-        return 'Ready';
+        return 'In Progress';
       case PipelineStatus.delivered:
-        return 'Delivered';
+        return 'Completed';
     }
   }
 

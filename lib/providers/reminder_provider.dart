@@ -22,10 +22,10 @@ class ReminderItem {
   });
 }
 
-enum ReminderKind { today, followUp }
+enum ReminderKind { upcoming, followUp }
 
 /// Centralized, easily-tweakable reminder rules. The prototype surfaces:
-///  * Today's shoots.
+///  * Upcoming shoots — one day before the event.
 ///  * Follow-up nudges ~3 and ~6 months after a past event.
 ///
 /// Keeping the offsets here (instead of scattering date math across screens)
@@ -67,14 +67,15 @@ final remindersProvider = Provider<List<ReminderItem>>((ref) {
   String nameFor(String customerId) =>
       customerNotifier.byId(customerId)?.name ?? 'Customer';
 
-  // Today's shoots.
-  for (final o in orders.where((o) => _sameDay(o.eventDate, now))) {
+  // Upcoming shoots — remind one day before the event, not on the day itself.
+  final tomorrow = today.add(const Duration(days: 1));
+  for (final o in orders.where((o) => _sameDay(o.eventDate, tomorrow))) {
     items.add(ReminderItem(
-      id: 'today-${o.id}',
-      title: "Today's shoot: ${nameFor(o.customerId)}",
+      id: 'upcoming-${o.id}',
+      title: "Tomorrow's shoot: ${nameFor(o.customerId)}",
       subtitle: o.eventTypes.isNotEmpty ? o.eventTypes.join(', ') : 'Booking',
       when: o.eventDate,
-      kind: ReminderKind.today,
+      kind: ReminderKind.upcoming,
     ));
   }
 
@@ -83,7 +84,9 @@ final remindersProvider = Provider<List<ReminderItem>>((ref) {
     for (final o in orders) {
       final target = DateTime(
           o.eventDate.year, o.eventDate.month + months, o.eventDate.day);
-      final diff = today.difference(DateTime(target.year, target.month, target.day)).inDays;
+      final diff = today
+          .difference(DateTime(target.year, target.month, target.day))
+          .inDays;
       if (diff >= 0 && diff < _config.followUpWindowDays) {
         items.add(ReminderItem(
           id: 'fu-$months-${o.id}',

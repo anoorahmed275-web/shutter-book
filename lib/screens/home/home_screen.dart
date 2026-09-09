@@ -27,6 +27,17 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late int _month = DateTime.now().month - 1; // 0-based, like the HTML
 
+  /// Rolling window (in months, from today) applied to the top Total
+  /// Earning / Total Pending cards. `null` means all-time.
+  int? _rangeMonths;
+
+  static const _rangeOptions = <(String, int?)>[
+    ('3 Months', 3),
+    ('6 Months', 6),
+    ('1 Year', 12),
+    ('All time', null),
+  ];
+
   double _paidFor(Order o, List<Payment> payments) =>
       o.advanceAmount +
       payments
@@ -42,12 +53,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final theme = Theme.of(context);
 
     final now = DateTime.now();
-    final today0 = DateTime(now.year, now.month, now.day);
 
-    // Overall totals.
+    // Totals over the selected rolling window (from today). `_rangeMonths ==
+    // null` means all-time.
+    final rangeStart = _rangeMonths == null
+        ? null
+        : DateTime(now.year, now.month - _rangeMonths!, now.day);
+    final rangeOrders = rangeStart == null
+        ? orders
+        : orders.where((o) => !o.eventDate.isBefore(rangeStart)).toList();
     final collected =
-        orders.fold(0.0, (s, o) => s + _paidFor(o, payments));
-    final outstanding = orders.fold(
+        rangeOrders.fold(0.0, (s, o) => s + _paidFor(o, payments));
+    final outstanding = rangeOrders.fold(
         0.0, (s, o) => s + (o.totalAmount - _paidFor(o, payments)));
 
     // Selected month's bookings, split by state. _month is 0-based (like the
@@ -56,24 +73,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .where((o) =>
             o.eventDate.month == _month + 1 && o.eventDate.year == now.year)
         .toList();
-    final mCompleted =
-        monthB.where((o) => o.pipelineStatus == PipelineStatus.delivered).length;
-    final mUpcoming = monthB
-        .where((o) =>
-            o.pipelineStatus != PipelineStatus.delivered &&
-            !o.eventDate.isBefore(today0))
+    final mCompleted = monthB
+        .where((o) => o.effectiveStatus == PipelineStatus.delivered)
         .length;
-    final mProgress = monthB
-        .where((o) =>
-            o.pipelineStatus != PipelineStatus.delivered &&
-            o.eventDate.isBefore(today0))
-        .length;
+    final mUpcoming =
+        monthB.where((o) => o.effectiveStatus == PipelineStatus.booked).length;
+    final mProgress =
+        monthB.where((o) => o.effectiveStatus == PipelineStatus.ready).length;
 
     // Selected month's payments.
-    final monthReceived =
-        monthB.fold(0.0, (s, o) => s + _paidFor(o, payments));
-    final monthBalance = monthB.fold(
-        0.0, (s, o) => s + (o.totalAmount - _paidFor(o, payments)));
+    final monthReceived = monthB.fold(0.0, (s, o) => s + _paidFor(o, payments));
+    final monthBalance =
+        monthB.fold(0.0, (s, o) => s + (o.totalAmount - _paidFor(o, payments)));
     final monthTotal = monthReceived + monthBalance;
     final recvPct =
         monthTotal > 0 ? (monthReceived / monthTotal * 100).round() : 0;
@@ -89,7 +100,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           Text('Dashboard', style: theme.textTheme.headlineMedium),
           const SizedBox(height: 4),
           Text('Your studio at a glance', style: theme.textTheme.bodySmall),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // --- Time-range filter for the totals below (from today) ---
+          SizedBox(
+            height: 34,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _rangeOptions.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final (label, months) = _rangeOptions[i];
+                return ChoiceChip(
+                  label: Text(label),
+                  selected: _rangeMonths == months,
+                  // Highlight only — no checkmark (saves space).
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _rangeMonths = months),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // --- Total Earning / Total Pending ---
           Row(
@@ -118,8 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Monthly overview',
-                    style: theme.textTheme.titleMedium),
+                Text('Monthly overview', style: theme.textTheme.titleMedium),
                 DropdownButton<int>(
                   value: _month,
                   underline: const SizedBox.shrink(),
@@ -146,18 +177,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     _mini(theme, '${monthB.length}', 'Total Bookings',
                         AppColors.primary),
                     _mini(theme, '$mUpcoming', 'Upcoming', AppColors.info),
-                    _mini(theme, '$mProgress', 'In Progress', AppColors.warning),
+                    _mini(
+                        theme, '$mProgress', 'In Progress', AppColors.warning),
                     _mini(theme, '$mCompleted', 'Completed', AppColors.success),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _bar(theme, 'Upcoming', mUpcoming,
+                _bar(
+                    theme,
+                    'Upcoming',
+                    mUpcoming,
                     math.max(mUpcoming, math.max(mProgress, mCompleted)),
                     AppColors.info),
-                _bar(theme, 'In Progress', mProgress,
+                _bar(
+                    theme,
+                    'In Progress',
+                    mProgress,
                     math.max(mUpcoming, math.max(mProgress, mCompleted)),
                     AppColors.warning),
-                _bar(theme, 'Completed', mCompleted,
+                _bar(
+                    theme,
+                    'Completed',
+                    mCompleted,
                     math.max(mUpcoming, math.max(mProgress, mCompleted)),
                     AppColors.success),
               ],
@@ -170,7 +211,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _cardHead(theme, 'Payments', '${_monthNames[_month]} ${now.year}'),
+                _cardHead(
+                    theme, 'Payments', '${_monthNames[_month]} ${now.year}'),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -273,15 +315,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       child: Row(
         children: [
           SizedBox(
-              width: 84,
-              child: Text(label, style: theme.textTheme.bodySmall)),
+              width: 84, child: Text(label, style: theme.textTheme.bodySmall)),
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: pct,
                 minHeight: 8,
-                backgroundColor: theme.colorScheme.outline.withValues(alpha: 0.3),
+                backgroundColor:
+                    theme.colorScheme.outline.withValues(alpha: 0.3),
                 valueColor: AlwaysStoppedAnimation(color),
               ),
             ),
@@ -298,8 +340,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _legendRow(
-          ThemeData theme, Color color, String name, double value) =>
+  Widget _legendRow(ThemeData theme, Color color, String name, double value) =>
       Row(
         children: [
           Container(
@@ -408,8 +449,8 @@ class _DonutPainter extends CustomPainter {
       ..color = AppColors.warning;
 
     canvas.drawArc(arcRect, start, recvSweep, false, recvPaint);
-    canvas.drawArc(arcRect, start + recvSweep, 2 * math.pi - recvSweep, false,
-        balPaint);
+    canvas.drawArc(
+        arcRect, start + recvSweep, 2 * math.pi - recvSweep, false, balPaint);
   }
 
   @override

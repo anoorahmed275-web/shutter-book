@@ -31,6 +31,10 @@ class Payment extends HiveObject {
   @HiveField(5)
   String method;
 
+  /// Optional free-text note about this payment.
+  @HiveField(6)
+  String? note;
+
   Payment({
     required this.id,
     required this.orderId,
@@ -38,6 +42,7 @@ class Payment extends HiveObject {
     DateTime? date,
     required this.type,
     this.method = 'Cash',
+    this.note,
   }) : date = date ?? DateTime.now();
 
   factory Payment.fromJson(Map<String, dynamic> json) => Payment(
@@ -53,6 +58,7 @@ class Payment extends HiveObject {
           orElse: () => PaymentType.advance,
         ),
         method: (json['method'] as String?) ?? 'Cash',
+        note: json['note'] as String?,
       );
 
   /// Payload for POST /payments/.
@@ -63,5 +69,6 @@ class Payment extends HiveObject {
         'date': date.toUtc().toIso8601String(),
         'type': type.name,
         'method': method,
+        'note': note,
       };
 }

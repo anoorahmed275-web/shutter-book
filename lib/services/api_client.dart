@@ -12,10 +12,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 String resolveBaseUrl() {
   const override = String.fromEnvironment('API_BASE_URL');
   if (override.isNotEmpty) return override;
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    return 'http://10.0.2.2:8000/api/v1';
-  }
-  return 'http://127.0.0.1:8000/api/v1';
+  // Local dev defaults (Android emulator reaches the host at 10.0.2.2; everything
+  // else uses localhost). Uncomment to run against a local backend:
+  //   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+  //     return 'http://10.0.2.2:8000/api/v1';
+  //   }
+  //   return 'http://127.0.0.1:8000/api/v1';
+  return 'https://backend-pvg.onrender.com/api/v1';
 }
 
 /// Persists JWT tokens (and the active user id) in the platform secure store.
@@ -78,7 +81,8 @@ class ApiClient {
       },
       onResponse: (response, handler) async {
         // Attempt a one-time refresh + retry when the access token expired.
-        if (response.statusCode == 401 && !_isAuthPath(response.requestOptions.path)) {
+        if (response.statusCode == 401 &&
+            !_isAuthPath(response.requestOptions.path)) {
           final retried = await _refreshAndRetry(response.requestOptions);
           if (retried != null) return handler.resolve(retried);
         }
@@ -104,7 +108,8 @@ class ApiClient {
     try {
       // Bare Dio (no interceptors) to avoid recursion.
       final bare = Dio(BaseOptions(baseUrl: resolveBaseUrl()));
-      final r = await bare.post('/auth/token/refresh/', data: {'refresh': refresh});
+      final r =
+          await bare.post('/auth/token/refresh/', data: {'refresh': refresh});
       if (r.statusCode == 200 && r.data is Map && r.data['access'] != null) {
         await _tokens.updateAccess(
           r.data['access'] as String,
@@ -125,7 +130,20 @@ class ApiClient {
   Future<Response<dynamic>> get(String path, {Map<String, dynamic>? query}) =>
       _dio.get(path, queryParameters: query);
 
-  Future<Response<dynamic>> getAbsolute(String url) => _dio.getUri(Uri.parse(url));
+  /// Fetches a binary payload (e.g. a generated PDF) with the bearer token.
+  Future<Uint8List> getBytes(String path) async {
+    final res = await _dio.get<List<int>>(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (res.statusCode != 200) {
+      throw ApiException('Server returned ${res.statusCode}', res.statusCode);
+    }
+    return Uint8List.fromList(res.data ?? const <int>[]);
+  }
+
+  Future<Response<dynamic>> getAbsolute(String url) =>
+      _dio.getUri(Uri.parse(url));
 
   Future<Response<dynamic>> post(String path, {Object? data}) =>
       _dio.post(path, data: data);
@@ -137,7 +155,8 @@ class ApiClient {
 
   /// Fetches every page of a paginated list endpoint, returning the combined
   /// `results`. Falls back to a plain list if the endpoint isn't paginated.
-  Future<List<dynamic>> listAll(String path, {Map<String, dynamic>? query}) async {
+  Future<List<dynamic>> listAll(String path,
+      {Map<String, dynamic>? query}) async {
     final out = <dynamic>[];
     Response<dynamic> res = await get(path, query: query);
     while (true) {
@@ -172,7 +191,8 @@ class ApiException implements Exception {
 
 /// Best-effort human message from a DRF error response body.
 /// DRF returns `{"detail": "..."}` or `{"field": ["msg", ...]}`.
-String apiErrorMessage(dynamic data, {String fallback = 'Something went wrong'}) {
+String apiErrorMessage(dynamic data,
+    {String fallback = 'Something went wrong'}) {
   if (data is Map) {
     if (data['detail'] is String) return data['detail'] as String;
     for (final v in data.values) {

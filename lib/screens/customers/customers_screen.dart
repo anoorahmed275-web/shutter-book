@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/customer.dart';
 import '../../models/order.dart';
@@ -8,6 +7,7 @@ import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/contact_launcher.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_search_bar.dart';
 import '../../widgets/common/whatsapp_icon.dart';
@@ -49,8 +49,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
       }
       if (widget.onlyWithBalance) {
         final custOrders = orders.where((o) => o.customerId == c.id);
-        final bal = custOrders.fold(
-            0.0, (s, o) => s + (o.totalAmount - paidFor(o)));
+        final bal =
+            custOrders.fold(0.0, (s, o) => s + (o.totalAmount - paidFor(o)));
         if (bal <= 0) return false;
       }
       return true;
@@ -129,16 +129,6 @@ class _CustomerCard extends StatelessWidget {
     return n.isEmpty ? '?' : n[0].toUpperCase();
   }
 
-  /// No url_launcher in this offline build — copy the number and toast, the
-  /// same pattern used for the WhatsApp invoice share.
-  void _contact(BuildContext context, String verb) {
-    if (customer.phone.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: customer.phone));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$verb — number copied: ${customer.phone}')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -162,7 +152,7 @@ class _CustomerCard extends StatelessWidget {
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
               CircleAvatar(
@@ -186,19 +176,33 @@ class _CustomerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              // Call action.
-              IconButton(
-                tooltip: 'Call',
-                onPressed: () => _contact(context, 'Call'),
-                icon: const Icon(Icons.phone, color: AppColors.primary),
+              // Call action — opens the dialer directly. Styled as a rounded
+              // tile (light-purple background, purple phone icon) to match the
+              // WhatsApp button beside it.
+              Tooltip(
+                message: 'Call',
+                child: Material(
+                  color: AppColors.primaryLight,
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => launchCall(context, customer.phone),
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.phone_outlined,
+                          size: 20, color: AppColors.primary),
+                    ),
+                  ),
+                ),
               ),
-              // WhatsApp action.
+              const SizedBox(width: 8),
+              // WhatsApp action — opens the chat directly.
               Material(
                 color: _whatsappGreen,
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => _contact(context, 'WhatsApp'),
+                  onTap: () => launchWhatsApp(context, customer.phone),
                   child: const Padding(
                     padding: EdgeInsets.all(8),
                     child: WhatsAppIcon(size: 20),

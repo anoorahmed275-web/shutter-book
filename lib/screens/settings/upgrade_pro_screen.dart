@@ -6,16 +6,31 @@ class UpgradeProScreen extends StatelessWidget {
   const UpgradeProScreen({super.key});
 
   static const _benefits = <(IconData, String, String)>[
-    (Icons.cloud_done_outlined, 'Cloud Backup & Sync',
-        'Keep your studio data safe and access it from any device.'),
-    (Icons.picture_as_pdf_outlined, 'Invoices & Reports',
-        'Generate professional invoices and revenue reports.'),
-    (Icons.groups_outlined, 'Team Access',
-        'Invite assistants and editors with role-based access.'),
-    (Icons.sms_outlined, 'Automated Reminders',
-        'Send booking and payment reminders to clients automatically.'),
-    (Icons.palette_outlined, 'Advanced Branding',
-        'Custom logo, colours and client-facing galleries.'),
+    (
+      Icons.cloud_done_outlined,
+      'Cloud Backup & Sync',
+      'Keep your studio data safe and access it from any device.'
+    ),
+    (
+      Icons.picture_as_pdf_outlined,
+      'Invoices & Reports',
+      'Generate professional invoices and revenue reports.'
+    ),
+    (
+      Icons.groups_outlined,
+      'Team Access',
+      'Invite assistants and editors with role-based access.'
+    ),
+    (
+      Icons.sms_outlined,
+      'Automated Reminders',
+      'Send booking and payment reminders to clients automatically.'
+    ),
+    (
+      Icons.palette_outlined,
+      'Advanced Branding',
+      'Custom logo, colours and client-facing galleries.'
+    ),
   ];
 
   @override

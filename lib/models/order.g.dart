@@ -117,13 +117,14 @@ class OrderAdapter extends TypeAdapter<Order> {
       bookingDate: fields[12] as DateTime?,
       services: (fields[13] as List?)?.cast<String>(),
       events: (fields[14] as List?)?.cast<EventItem>(),
+      deletedAt: fields[15] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Order obj) {
     writer
-      ..writeByte(15)
+      ..writeByte(16)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -153,7 +154,9 @@ class OrderAdapter extends TypeAdapter<Order> {
       ..writeByte(13)
       ..write(obj.services)
       ..writeByte(14)
-      ..write(obj.events);
+      ..write(obj.events)
+      ..writeByte(15)
+      ..write(obj.deletedAt);
   }
 
   @override

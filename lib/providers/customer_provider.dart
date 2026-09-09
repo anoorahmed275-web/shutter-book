@@ -59,7 +59,9 @@ class CustomerNotifier extends StateNotifier<List<Customer>> {
   Future<void> _push(String path, Map<String, dynamic> data,
       {bool post = false}) async {
     try {
-      post ? await _api.post(path, data: data) : await _api.patch(path, data: data);
+      post
+          ? await _api.post(path, data: data)
+          : await _api.patch(path, data: data);
     } catch (e) {
       debugPrint('customer push failed ($path): $e');
     }

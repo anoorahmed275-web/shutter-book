@@ -26,9 +26,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   }
 }
 
-final themeModeProvider =
-    StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
-        (ref) => ThemeModeNotifier());
+final themeModeProvider = StateNotifierProvider<ThemeModeNotifier, ThemeMode>(
+    (ref) => ThemeModeNotifier());
 
 /// Whether reminder notifications are enabled. Defaults to on.
 class NotificationsEnabledNotifier extends StateNotifier<bool> {
@@ -66,8 +65,7 @@ final dismissedRemindersProvider =
 /// Active session — holds the logged-in user's id, or null if logged out.
 /// Checked by the Splash screen to decide Home vs Login.
 class SessionNotifier extends StateNotifier<String?> {
-  SessionNotifier()
-      : super(_settingsBox.get('activeUserId') as String?);
+  SessionNotifier() : super(_settingsBox.get('activeUserId') as String?);
 
   void login(String userId) {
     state = userId;

@@ -18,7 +18,9 @@ class Invoice {
     String? businessName,
   }) {
     final paid = order.advanceAmount +
-        payments.where((p) => p.orderId == order.id).fold(0.0, (s, p) => s + p.amount);
+        payments
+            .where((p) => p.orderId == order.id)
+            .fold(0.0, (s, p) => s + p.amount);
     final balance = order.totalAmount - paid;
 
     final b = StringBuffer();
@@ -53,7 +55,17 @@ class Invoice {
         final label = p.type == PaymentType.advance ? 'Advance' : 'Balance';
         b.writeln(
             '• ${Fmt.dayMonthYear.format(p.date)} — ${Fmt.money(p.amount)} ($label)');
+        // Include the payment's note, if any, on the next line.
+        if (p.note != null && p.note!.trim().isNotEmpty) {
+          b.writeln('   ↳ ${p.note!.trim()}');
+        }
       }
+    }
+    // Order-level notes.
+    if (order.notes != null && order.notes!.trim().isNotEmpty) {
+      b.writeln('');
+      b.writeln('*Notes*');
+      b.writeln(order.notes!.trim());
     }
     b.writeln('');
     b.writeln(balance > 0

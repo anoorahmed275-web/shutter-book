@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/customer.dart';
 import '../../models/order.dart';
@@ -8,16 +7,20 @@ import '../../providers/auth_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
+import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
+import '../../utils/contact_launcher.dart';
 import '../../utils/format.dart';
 import '../../utils/invoice.dart';
+import '../../utils/invoice_service.dart';
 import '../../utils/pipeline_status.dart';
 import '../../widgets/common/app_amount_display.dart';
 import '../../widgets/common/app_status_badge.dart';
 import '../../widgets/common/service_tag.dart';
 import '../../widgets/common/whatsapp_icon.dart';
 import '../calendar/new_booking_form.dart';
+import '../customers/customer_detail_screen.dart';
 import '../payments/add_payment_sheet.dart';
 
 /// WhatsApp brand green — used only for the share-to-WhatsApp action.
@@ -67,68 +70,116 @@ class OrderDetailScreen extends ConsumerWidget {
             onPressed: () =>
                 showNewBookingSheet(context, order.eventDate, order: order),
           ),
+          IconButton(
+            tooltip: 'Delete booking',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => _confirmDelete(context, ref, order),
+          ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
-          // --- Customer hero ---
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.primary, AppColors.primaryDark],
-              ),
+          // --- Customer hero (tap opens the customer's detail page) ---
+          GestureDetector(
+            onTap: customer == null
+                ? null
+                : () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CustomerDetailScreen(customerId: customer.id),
+                      ),
+                    ),
+            child: ClipRRect(
               borderRadius: AppRadius.xlAll,
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  child: Text(_initials(customer?.name),
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 20)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(customer?.name ?? 'Unknown customer',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700)),
-                      if ((customer?.phone ?? '').isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Row(
+              child: Stack(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.primary, AppColors.primaryDark],
+                      ),
+                      borderRadius: AppRadius.xlAll,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 26,
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          child: Text(_initials(customer?.name),
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 20)),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.phone,
-                                  size: 14, color: Colors.white70),
-                              const SizedBox(width: 6),
-                              Text(customer!.phone,
-                                  style:
-                                      const TextStyle(color: Colors.white70)),
+                              Text(customer?.name ?? 'Unknown customer',
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700)),
+                              if ((customer?.phone ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.phone,
+                                          size: 14, color: Colors.white70),
+                                      const SizedBox(width: 6),
+                                      Text(customer!.phone,
+                                          style: const TextStyle(
+                                              color: Colors.white70)),
+                                    ],
+                                  ),
+                                ),
+                              if (order.orderCode.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(order.orderCode,
+                                      style: const TextStyle(
+                                          color: Colors.white70, fontSize: 12)),
+                                ),
                             ],
                           ),
                         ),
-                      if (order.orderCode.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(order.orderCode,
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 12)),
-                        ),
-                    ],
+                        if ((customer?.phone ?? '').isNotEmpty) ...[
+                          IconButton(
+                            tooltip: 'Call',
+                            icon: const Icon(Icons.call, color: Colors.white),
+                            onPressed: () =>
+                                launchCall(context, customer!.phone),
+                          ),
+                          Material(
+                            color: _whatsappGreen,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => launchWhatsApp(
+                                context,
+                                customer!.phone,
+                                text: _invoiceText(
+                                    ref, order, customer, payments),
+                              ),
+                              child: const Padding(
+                                padding: EdgeInsets.all(8),
+                                child: WhatsAppIcon(size: 20),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  if (balance <= 0) const _PaidRibbon(),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -149,10 +200,8 @@ class OrderDetailScreen extends ConsumerWidget {
                               fontWeight: FontWeight.w700)),
                     const Spacer(),
                     AppStatusBadge(
-                      label: order.pipelineStatus == PipelineStatus.delivered
-                          ? 'Completed'
-                          : order.pipelineStatus.label,
-                      color: order.pipelineStatus.color,
+                      label: order.effectiveStatus.label,
+                      color: order.effectiveStatus.color,
                     ),
                   ],
                 ),
@@ -179,8 +228,9 @@ class OrderDetailScreen extends ConsumerWidget {
                             child: Wrap(
                               spacing: 4,
                               runSpacing: 4,
-                              children:
-                                  line.services.map((s) => ServiceTag(s)).toList(),
+                              children: line.services
+                                  .map((s) => ServiceTag(s))
+                                  .toList(),
                             ),
                           ),
                       ],
@@ -206,7 +256,8 @@ class OrderDetailScreen extends ConsumerWidget {
                     child: Row(
                       children: [
                         Icon(Icons.place_outlined,
-                            size: 16, color: theme.colorScheme.onSurfaceVariant),
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 6),
                         Expanded(
                             child: Text(order.venue!,
@@ -214,15 +265,38 @@ class OrderDetailScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                if (order.notes != null && order.notes!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(order.notes!, style: theme.textTheme.bodySmall),
+                // Once In Progress (event day passed), allow marking Completed.
+                if (order.effectiveStatus == PipelineStatus.ready) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.success,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.check_circle_outline, size: 18),
+                      label: const Text('Mark as Completed'),
+                      onPressed: () => ref
+                          .read(orderProvider.notifier)
+                          .updateStatus(order.id, PipelineStatus.delivered),
+                    ),
                   ),
+                ],
               ],
             ),
           ),
           const SizedBox(height: 18),
+
+          // --- Notes (own tile, after Event Details) ---
+          if (order.notes != null && order.notes!.trim().isNotEmpty) ...[
+            const _SectionHeader(icon: Icons.notes, title: 'Notes'),
+            const SizedBox(height: 8),
+            _Card(
+              child: Text(order.notes!, style: theme.textTheme.bodyMedium),
+            ),
+            const SizedBox(height: 18),
+          ],
 
           // --- Payment Details ---
           const _SectionHeader(
@@ -284,27 +358,42 @@ class OrderDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (balance > 0) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add Payment'),
-                      onPressed: () =>
-                          showAddPaymentSheet(context, order, paid: paid),
-                    ),
-                  ),
-                ],
+                const SizedBox(height: 12),
+                // Add Payment and Fully Paid share the same full-width size.
+                SizedBox(
+                  width: double.infinity,
+                  child: balance > 0
+                      ? ElevatedButton.icon(
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add Payment'),
+                          onPressed: () =>
+                              showAddPaymentSheet(context, order, paid: paid),
+                        )
+                      : ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.success,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: AppColors.success,
+                            disabledForegroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.check_circle, size: 18),
+                          label: const Text('Fully Paid'),
+                          onPressed: null,
+                        ),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.share_outlined, size: 18),
-                        label: const Text('Share Invoice'),
-                        onPressed: () =>
-                            _shareInvoice(context, ref, order, customer, payments),
+                        icon: const Icon(Icons.download_outlined, size: 18),
+                        label: const Text('Download Invoice'),
+                        onPressed: () => downloadAndOpenInvoice(
+                          context,
+                          ref.read(apiClientProvider),
+                          orderId: order.id,
+                          orderCode: order.orderCode,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -313,8 +402,13 @@ class OrderDetailScreen extends ConsumerWidget {
                       borderRadius: AppRadius.mdAll,
                       child: InkWell(
                         borderRadius: AppRadius.mdAll,
-                        onTap: () => _shareInvoice(
-                            context, ref, order, customer, payments),
+                        onTap: () => shareInvoice(
+                          context,
+                          ref.read(apiClientProvider),
+                          orderId: order.id,
+                          orderCode: order.orderCode,
+                          message: _invoiceText(ref, order, customer, payments),
+                        ),
                         child: const Padding(
                           padding: EdgeInsets.all(12),
                           child: WhatsAppIcon(size: 22),
@@ -331,21 +425,40 @@ class OrderDetailScreen extends ConsumerWidget {
     );
   }
 
-  void _shareInvoice(BuildContext context, WidgetRef ref, Order order,
-      Customer? customer, List<Payment> payments) {
-    final text = Invoice.forOrder(
-      order: order,
-      customer: customer,
-      payments: payments,
-      businessName: ref.read(currentUserProvider)?.displayBusinessName,
-    );
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Invoice copied — paste it into WhatsApp to share'),
+  void _confirmDelete(BuildContext context, WidgetRef ref, Order order) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete booking?'),
+        content: const Text(
+            'This booking and its payment records will be removed. This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () {
+              ref.read(orderProvider.notifier).delete(order.id);
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
+
+  String _invoiceText(WidgetRef ref, Order order, Customer? customer,
+          List<Payment> payments) =>
+      Invoice.forOrder(
+        order: order,
+        customer: customer,
+        payments: payments,
+        businessName: ref.read(currentUserProvider)?.displayBusinessName,
+      );
 
   String _initials(String? name) {
     final n = (name ?? '').trim();
@@ -353,6 +466,36 @@ class OrderDetailScreen extends ConsumerWidget {
     final parts = n.split(RegExp(r'\s+'));
     if (parts.length == 1) return parts.first[0].toUpperCase();
     return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+/// Diagonal "PAID" ribbon shown in the corner of the customer hero when the
+/// order is fully paid. Meant to sit inside a clipped [Stack].
+class _PaidRibbon extends StatelessWidget {
+  const _PaidRibbon();
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      top: 16,
+      right: -34,
+      child: Transform.rotate(
+        angle: 0.7853981633974483, // 45°
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 4),
+          color: AppColors.success,
+          child: const Text(
+            'PAID',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+              letterSpacing: 1.5,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

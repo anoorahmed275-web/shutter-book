@@ -76,7 +76,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Network error. Is the server running?')),
+          const SnackBar(
+              content: Text('Network error. Is the server running?')),
         );
       }
     } finally {

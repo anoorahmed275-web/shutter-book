@@ -5,8 +5,8 @@ import '../../providers/category_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
-import '../../utils/pipeline_status.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_search_bar.dart';
 import '../../widgets/common/order_card.dart';
@@ -16,38 +16,20 @@ class _OrderFilters {
   String? category;
   PipelineStatus? status;
   String payment; // 'all' | 'paid' | 'pending'
-  String range = 'all'; // 'all' | 'today' | 'month' | '3m'
 
   _OrderFilters({this.payment = 'all'});
 
-  /// The filter-sheet filters (category/status/payment); the time range chips
-  /// are shown separately and are not counted here.
-  bool get isActive => category != null || status != null || payment != 'all';
-
-  /// Whether the order's event date falls within the selected time range.
-  bool inRange(DateTime d) {
-    final n = DateTime.now();
-    switch (range) {
-      case 'today':
-        return d.year == n.year && d.month == n.month && d.day == n.day;
-      case 'month':
-        return d.year == n.year && d.month == n.month;
-      case '3m':
-        final start = DateTime(n.year, n.month - 1, 1);
-        final end = DateTime(n.year, n.month + 2, 0, 23, 59, 59);
-        return !d.isBefore(start) && !d.isAfter(end);
-      default:
-        return true;
-    }
-  }
+  /// The filter-sheet filters (category/payment); the stage chips are shown
+  /// separately and are not counted here.
+  bool get isActive => category != null || payment != 'all';
 }
 
-/// The order range chips, in display order.
-const _rangeOptions = [
-  ('all', 'All'),
-  ('today', 'Today'),
-  ('month', 'This Month'),
-  ('3m', '3 Months'),
+/// The stage filter chips, in display order. `null` = All stages.
+const _stageOptions = <(PipelineStatus?, String)>[
+  (null, 'All'),
+  (PipelineStatus.booked, 'Booking'),
+  (PipelineStatus.ready, 'In Progress'),
+  (PipelineStatus.delivered, 'Completed'),
 ];
 
 class OrdersScreen extends ConsumerStatefulWidget {
@@ -65,6 +47,47 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   String _query = '';
   late final _OrderFilters _filters =
       _OrderFilters(payment: widget.onlyWithBalance ? 'pending' : 'all');
+
+  /// Bulk-selection state for deleting multiple orders at once.
+  bool _selecting = false;
+  final Set<String> _selectedIds = {};
+
+  void _exitSelection() => setState(() {
+        _selecting = false;
+        _selectedIds.clear();
+      });
+
+  void _toggleSelected(String id) => setState(() {
+        if (!_selectedIds.remove(id)) _selectedIds.add(id);
+      });
+
+  void _confirmDeleteSelected() {
+    final count = _selectedIds.length;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete $count order${count == 1 ? '' : 's'}?'),
+        content: const Text(
+            'The selected bookings and their payment records will be removed. '
+            'This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            onPressed: () {
+              ref.read(orderProvider.notifier).deleteMany(_selectedIds);
+              Navigator.of(ctx).pop();
+              _exitSelection();
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
 
   double _paidFor(Order order, List payments) =>
       order.advanceAmount +
@@ -87,12 +110,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       final paid = _paidFor(o, payments);
       final balance = o.totalAmount - paid;
 
-      if (!_filters.inRange(o.eventDate)) return false;
       if (_filters.category != null &&
           !o.eventTypes.contains(_filters.category)) {
         return false;
       }
-      if (_filters.status != null && o.pipelineStatus != _filters.status) {
+      if (_filters.status != null && o.effectiveStatus != _filters.status) {
         return false;
       }
       if (_filters.payment == 'pending' && balance <= 0) return false;
@@ -113,38 +135,78 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     final content = Column(
       children: [
+        // The bulk-delete bar only appears while selecting, so it no longer
+        // reserves space at the top when idle. The "Select" entry point lives
+        // in the filter row below (and long-press on a card also starts it).
+        if (_selecting)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_selectedIds.length} selected',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                TextButton(
+                  onPressed: _exitSelection,
+                  child: const Text('Cancel'),
+                ),
+                IconButton(
+                  tooltip: 'Delete selected',
+                  icon:
+                      const Icon(Icons.delete_outline, color: AppColors.danger),
+                  onPressed:
+                      _selectedIds.isEmpty ? null : _confirmDeleteSelected,
+                ),
+              ],
+            ),
+          ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Column(
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Orders',
-                    style: Theme.of(context).textTheme.headlineMedium),
-              ),
               AppSearchBar(
                 onChanged: (v) => setState(() => _query = v),
                 filterActive: _filters.isActive,
                 onFilterTap: _openFilters,
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 34,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _rangeOptions.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final (value, label) = _rangeOptions[i];
-                    final selected = _filters.range == value;
-                    return ChoiceChip(
-                      label: Text(label),
-                      selected: selected,
-                      onSelected: (_) =>
-                          setState(() => _filters.range = value),
-                    );
-                  },
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 34,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _stageOptions.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, i) {
+                          final (value, label) = _stageOptions[i];
+                          final selected = _filters.status == value;
+                          return ChoiceChip(
+                            label: Text(label),
+                            selected: selected,
+                            // Highlight only — no checkmark (saves space).
+                            showCheckmark: false,
+                            onSelected: (_) =>
+                                setState(() => _filters.status = value),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  // Multi-select delete is disabled for now — keep the entry
+                  // point commented so it can be re-enabled later.
+                  // if (!_selecting)
+                  //   IconButton(
+                  //     tooltip: 'Select orders',
+                  //     visualDensity: VisualDensity.compact,
+                  //     icon: const Icon(Icons.checklist, size: 20),
+                  //     onPressed: () => setState(() => _selecting = true),
+                  //   ),
+                ],
               ),
             ],
           ),
@@ -168,7 +230,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           child: visible.isEmpty
               ? AppEmptyState(
                   icon: Icons.receipt_long_outlined,
-                  title: orders.isEmpty ? 'No orders yet' : 'No matching orders',
+                  title:
+                      orders.isEmpty ? 'No orders yet' : 'No matching orders',
                   message: orders.isEmpty
                       ? 'Create your first booking using the + button.'
                       : 'Try adjusting your search or filters.',
@@ -179,7 +242,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                   itemBuilder: (context, i) {
                     final order = visible[i];
                     final paid = _paidFor(order, payments);
-                    return OrderCard(
+                    final isSelected = _selectedIds.contains(order.id);
+                    final card = OrderCard(
                       order: order,
                       customerName:
                           customerNotifier.byId(order.customerId)?.name ??
@@ -187,6 +251,53 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       customerPhone:
                           customerNotifier.byId(order.customerId)?.phone ?? '',
                       paid: paid,
+                    );
+                    return GestureDetector(
+                      // Multi-select delete disabled for now — long-press entry
+                      // point kept commented so it can be re-enabled later.
+                      // onLongPress: () => setState(() {
+                      //   _selecting = true;
+                      //   _selectedIds.add(order.id);
+                      // }),
+                      onTap:
+                          _selecting ? () => _toggleSelected(order.id) : null,
+                      child: Stack(
+                        children: [
+                          // In selection mode, block the card's own tap/navigation.
+                          AbsorbPointer(absorbing: _selecting, child: card),
+                          if (_selecting)
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: Icon(
+                                isSelected
+                                    ? Icons.check_circle
+                                    : Icons.radio_button_unchecked,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.textSecondary,
+                              ),
+                            ),
+                          if (isSelected)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              bottom: 12,
+                              child: IgnorePointer(
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                        color: AppColors.primary, width: 2),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.06),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -221,23 +332,12 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Event category'),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('All categories')),
-                  ...categories.map(
-                      (c) => DropdownMenuItem(value: c, child: Text(c))),
+                  const DropdownMenuItem(
+                      value: null, child: Text('All categories')),
+                  ...categories
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c))),
                 ],
                 onChanged: (v) => setSheet(() => _filters.category = v),
-              ),
-              AppSpacing.gapMd,
-              DropdownButtonFormField<PipelineStatus?>(
-                initialValue: _filters.status,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Pipeline status'),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('All stages')),
-                  ...PipelineStatusX.ordered.map((s) =>
-                      DropdownMenuItem(value: s, child: Text(s.label))),
-                ],
-                onChanged: (v) => setSheet(() => _filters.status = v),
               ),
               AppSpacing.gapMd,
               DropdownButtonFormField<String>(
@@ -246,7 +346,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 decoration: const InputDecoration(labelText: 'Payment status'),
                 items: const [
                   DropdownMenuItem(value: 'all', child: Text('All')),
-                  DropdownMenuItem(value: 'pending', child: Text('Pending balance')),
+                  DropdownMenuItem(
+                      value: 'pending', child: Text('Pending balance')),
                   DropdownMenuItem(value: 'paid', child: Text('Fully paid')),
                 ],
                 onChanged: (v) => setSheet(() => _filters.payment = v ?? 'all'),
@@ -269,4 +370,3 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     );
   }
 }
-

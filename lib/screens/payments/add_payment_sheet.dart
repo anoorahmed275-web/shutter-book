@@ -19,8 +19,11 @@ Future<void> showAddPaymentSheet(
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    builder: (_) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+    // Use the sheet's own context so the keyboard inset is tracked live and the
+    // sheet lifts above the keyboard as it opens/closes.
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
       child: _AddPaymentForm(order: order, paid: paid),
     ),
   );
@@ -37,22 +40,20 @@ class _AddPaymentForm extends ConsumerStatefulWidget {
 
 class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
   final _amount = TextEditingController();
+  final _note = TextEditingController();
   DateTime _date = DateTime.now();
   String _method = 'Cash';
   String? _error;
 
   double get _balance => widget.order.totalAmount - widget.paid;
 
-  @override
-  void initState() {
-    super.initState();
-    // Pre-fill with the outstanding balance, like the HTML form.
-    _amount.text = _balance > 0 ? _balance.round().toString() : '';
-  }
+  // The amount field starts empty; the outstanding balance is shown as a
+  // placeholder (hint) rather than being pre-filled as an editable value.
 
   @override
   void dispose() {
     _amount.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -83,6 +84,7 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
           type: PaymentType.balance,
           date: _date,
           method: _method,
+          note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         );
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -93,7 +95,7 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -134,45 +136,84 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Amount (₹)',
-              hintText: 'Up to ${Fmt.money(_balance)}',
+              hintText: _balance > 0 ? _balance.round().toString() : null,
               prefixIcon: const Icon(Icons.currency_rupee, size: 18),
             ),
           ),
           AppSpacing.gapMd,
+          // Date and Payment Method share one row.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: InkWell(
-                  onTap: _pickDate,
-                  child: InputDecorator(
-                    decoration: const InputDecoration(labelText: 'Date'),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today,
-                            size: 16, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Text(Fmt.dayMonthYear.format(_date)),
-                      ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Date', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _pickDate,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(isDense: true),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today,
+                                size: 16, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(Fmt.dayMonthYear.format(_date),
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Payment Method', style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 6),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'Cash', label: Text('Cash')),
+                        ButtonSegment(value: 'UPI', label: Text('UPI')),
+                      ],
+                      selected: {_method},
+                      showSelectedIcon: false,
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? AppColors.success
+                              : null,
+                        ),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? Colors.white
+                              : null,
+                        ),
+                      ),
+                      onSelectionChanged: (s) =>
+                          setState(() => _method = s.first),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
           AppSpacing.gapMd,
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text('Payment Method', style: theme.textTheme.bodySmall),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'Cash', label: Text('Cash')),
-              ButtonSegment(value: 'UPI', label: Text('UPI')),
-            ],
-            selected: {_method},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _method = s.first),
+          TextField(
+            controller: _note,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Notes',
+              hintText: 'Anything to remember about this payment…',
+            ),
           ),
           if (_error != null) ...[
             AppSpacing.gapSm,

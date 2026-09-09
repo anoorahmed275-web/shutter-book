@@ -35,24 +35,34 @@ class MainShellState extends State<MainShell> {
     return Scaffold(
       appBar: const AppHeader(),
       body: IndexedStack(index: _index, children: _tabs),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _onNewBooking,
-        shape: const CircleBorder(),
-        tooltip: 'New Booking',
-        child: const Icon(Icons.add, size: 30),
+      floatingActionButton: SizedBox(
+        // Slightly larger than the default 56 FAB so the (+) reads as the
+        // primary action; the notch resizes to match automatically.
+        height: 64,
+        width: 64,
+        child: FloatingActionButton(
+          onPressed: _onNewBooking,
+          shape: const CircleBorder(),
+          tooltip: 'New Booking',
+          // Higher elevation for a more prominent drop shadow.
+          elevation: 8,
+          highlightElevation: 12,
+          child: const Icon(Icons.add, size: 34),
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: BottomAppBar(
         shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
+        notchMargin: 10,
         height: 64,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
             _navItem(Icons.calendar_month_outlined, Icons.calendar_month,
                 'Calendar', 0),
-            _navItem(Icons.receipt_long_outlined, Icons.receipt_long, 'Orders', 1),
-            const SizedBox(width: 48), // gap for the notched FAB
+            _navItem(
+                Icons.receipt_long_outlined, Icons.receipt_long, 'Orders', 1),
+            const SizedBox(width: 56), // gap for the notched FAB
             _navItem(Icons.people_outline, Icons.people, 'Customers', 2),
             _navItem(Icons.dashboard_outlined, Icons.dashboard, 'Dashboard', 3),
           ],

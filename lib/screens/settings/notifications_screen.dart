@@ -72,14 +72,14 @@ class NotificationsScreen extends ConsumerWidget {
             ...reminders.map((r) => Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: r.kind == ReminderKind.today
+                      backgroundColor: r.kind == ReminderKind.upcoming
                           ? AppColors.info.withValues(alpha: 0.15)
                           : AppColors.warning.withValues(alpha: 0.15),
                       child: Icon(
-                        r.kind == ReminderKind.today
+                        r.kind == ReminderKind.upcoming
                             ? Icons.camera_alt_outlined
                             : Icons.history,
-                        color: r.kind == ReminderKind.today
+                        color: r.kind == ReminderKind.upcoming
                             ? AppColors.info
                             : AppColors.warning,
                         size: 20,

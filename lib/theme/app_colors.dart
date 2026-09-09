@@ -40,13 +40,12 @@ class AppColors {
   /// Hive-backed category store on first run and as a fallback. Live category
   /// colours come from `categoryProvider`, never from here directly in the UI.
   static const Map<String, Color> defaultCategoryColors = {
+    'Haldi': warning,
+    'Mehandi': success,
     'Wedding': primary,
+    'Pre-Wedding': Color(0xFF9C5FC9),
     'Reception': info,
-    'Birthday': success,
-    'Pre-Wedding': warning,
-    'Engagement': Color(0xFF9C5FC9),
-    'Maternity': Color(0xFFE0879C),
-    'Corporate': Color(0xFF3B7EA6),
+    'Birthday': Color(0xFFE0879C),
     'Other': Color(0xFF7A7466),
   };
 

@@ -52,8 +52,8 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
     if (name != null) category.name = name.trim();
     if (color != null) category.colorValue = color.toARGB32();
     category.save();
-    unawaited(_safe(
-        () => _api.patch('/categories/${category.id}/', data: category.toJson())));
+    unawaited(_safe(() =>
+        _api.patch('/categories/${category.id}/', data: category.toJson())));
   }
 
   void remove(Category category) {

@@ -78,7 +78,8 @@ class AppTheme {
           color: onBg),
       bodyLarge: TextStyle(fontFamily: bodyFont, fontSize: 16, color: onBg),
       bodyMedium: TextStyle(fontFamily: bodyFont, fontSize: 14, color: onBg),
-      bodySmall: TextStyle(fontFamily: bodyFont, fontSize: 12, color: onBgMuted),
+      bodySmall:
+          TextStyle(fontFamily: bodyFont, fontSize: 12, color: onBgMuted),
       labelLarge: TextStyle(
           fontFamily: bodyFont,
           fontSize: 14,
@@ -176,7 +177,8 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: surface,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(

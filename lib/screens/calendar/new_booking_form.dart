@@ -25,7 +25,8 @@ Future<void> showNewBookingSheet(
     context: context,
     isScrollControlled: true,
     builder: (_) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: NewBookingForm(initialDate: date, existing: order),
     ),
   );
@@ -65,6 +66,10 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
   final _advanceAmount = TextEditingController();
   final _notes = TextEditingController();
   String? _error;
+
+  /// True while the number field holds a value we auto-filled from a matched
+  /// customer (so we can clear it again if the name stops matching).
+  bool _phoneAutoFilled = false;
 
   bool get _isEdit => widget.existing != null;
 
@@ -163,37 +168,21 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     );
   }
 
-  /// Event detail popup (HTML nbOpenEventDetail) — edit the venue.
-  void _editEventDetail(_EventDraft event) {
-    final venue = TextEditingController(text: event.venue);
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Event Details'),
-        content: TextField(
-          controller: venue,
-          decoration: const InputDecoration(labelText: 'Venue / Location'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              setState(() => event.venue = venue.text.trim());
-              Navigator.of(dialogContext).pop();
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _serviceChip(_EventDraft event, String service) => _ServiceChip(
+        service: service,
+        selected: event.services.contains(service),
+        onTap: () => setState(() => event.services.contains(service)
+            ? event.services.remove(service)
+            : event.services.add(service)),
+      );
 
   void _submit() {
     if (_name.text.trim().isEmpty) {
       setState(() => _error = 'Customer name is required');
+      return;
+    }
+    if (_phone.text.trim().isEmpty) {
+      setState(() => _error = 'Customer number is required');
       return;
     }
     if (_events.any((e) => e.types.isEmpty)) {
@@ -201,6 +190,10 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
       return;
     }
     final total = double.tryParse(_totalAmount.text.trim()) ?? 0;
+    if (total <= 0) {
+      setState(() => _error = 'Total amount is required');
+      return;
+    }
     final advance = double.tryParse(_advanceAmount.text.trim()) ?? 0;
     if (advance > total) {
       setState(() => _error = 'Advance cannot exceed the total amount');
@@ -314,6 +307,9 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                   hint: 'Customer name',
                   customers: customers,
                   matcher: (c, q) => c.name.toLowerCase().contains(q),
+                  // Auto-fill the number when the typed name matches an
+                  // existing customer exactly.
+                  onChanged: (v) => _autoFillPhoneForName(v, customers),
                 ),
               ),
               const SizedBox(width: 12),
@@ -321,11 +317,13 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 child: _typeaheadField(
                   controller: _phone,
                   focus: _phoneFocus,
-                  label: 'Number',
+                  label: 'Number *',
                   hint: 'Mobile number',
                   keyboardType: TextInputType.phone,
                   customers: customers,
                   matcher: (c, q) => c.phone.toLowerCase().contains(q),
+                  // Typing a number manually means it's no longer auto-derived.
+                  onChanged: (_) => _phoneAutoFilled = false,
                 ),
               ),
             ],
@@ -336,13 +334,14 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
           const AppSectionTitle('Events'),
           for (int i = 0; i < _events.length; i++)
             _eventRow(i, _events[i], categories),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add another event'),
-              onPressed: () => setState(
-                  () => _events.add(_EventDraft(_events.last.date))),
+              onPressed: () =>
+                  setState(() => _events.add(_EventDraft(_events.last.date))),
             ),
           ),
           AppSpacing.gapMd,
@@ -356,7 +355,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: const InputDecoration(
-                      labelText: 'Total Amount (₹)', hintText: '0'),
+                      labelText: 'Total Amount (₹) *', hintText: '0'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -398,6 +397,30 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     );
   }
 
+  /// Keeps the number in sync with the typed customer name: when the name
+  /// resolves to a single existing customer, their saved number is filled in;
+  /// when it no longer matches, a previously auto-filled number is cleared so a
+  /// new customer starts blank. A number the user typed themselves is left
+  /// untouched.
+  void _autoFillPhoneForName(String typedName, List<Customer> customers) {
+    final q = typedName.trim().toLowerCase();
+    final matches = q.isEmpty
+        ? const <Customer>[]
+        : customers
+            .where((c) =>
+                c.name.toLowerCase().contains(q) && c.phone.trim().isNotEmpty)
+            .toList();
+    if (matches.length == 1) {
+      if (_phone.text.trim() != matches.first.phone) {
+        _phone.text = matches.first.phone;
+      }
+      _phoneAutoFilled = true;
+    } else if (_phoneAutoFilled) {
+      _phone.clear();
+      _phoneAutoFilled = false;
+    }
+  }
+
   /// A text field with an inline suggestion list of matching customers,
   /// mirroring the HTML combo. Picking a suggestion fills name + number.
   Widget _typeaheadField({
@@ -408,6 +431,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     required List<Customer> customers,
     required bool Function(Customer, String) matcher,
     TextInputType? keyboardType,
+    ValueChanged<String>? onChanged,
   }) {
     final q = controller.text.trim().toLowerCase();
     final matches = (focus.hasFocus && q.isNotEmpty)
@@ -425,7 +449,10 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
           controller: controller,
           focusNode: focus,
           keyboardType: keyboardType,
-          onChanged: (_) => setState(() {}),
+          onChanged: (v) {
+            onChanged?.call(v);
+            setState(() {});
+          },
           decoration: InputDecoration(labelText: label, hintText: hint),
         ),
         if (matches.isNotEmpty && !exact)
@@ -449,6 +476,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                       setState(() {
                         _name.text = c.name;
                         _phone.text = c.phone;
+                        _phoneAutoFilled = true;
                       });
                       FocusScope.of(context).unfocus();
                     },
@@ -479,6 +507,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Event Date + Event Category share a single row.
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -486,7 +515,6 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Event Date
                     Text('Event Date *', style: theme.textTheme.bodySmall),
                     const SizedBox(height: 4),
                     InkWell(
@@ -497,14 +525,23 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                           children: [
                             const Icon(Icons.calendar_today,
                                 size: 15, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            Text(Fmt.dayMonthYear.format(event.date)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(Fmt.dayMonthYear.format(event.date),
+                                  overflow: TextOverflow.ellipsis),
+                            ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    // Event Category
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text('Event Category *', style: theme.textTheme.bodySmall),
                     const SizedBox(height: 4),
                     InkWell(
@@ -515,6 +552,7 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                           children: [
                             Expanded(
                               child: Text(typeLabel,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       color: event.types.isEmpty
                                           ? theme.hintColor
@@ -527,13 +565,6 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'Edit details',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.remove_red_eye_outlined, size: 20),
-                onPressed: () => _editEventDetail(event),
               ),
               if (_events.length > 1)
                 IconButton(
@@ -548,17 +579,23 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
           const SizedBox(height: 12),
           Text('Services', style: theme.textTheme.bodySmall),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          // Services laid out two per line.
+          Column(
             children: [
-              for (final s in kServices)
-                _ServiceChip(
-                  service: s,
-                  selected: event.services.contains(s),
-                  onTap: () => setState(() => event.services.contains(s)
-                      ? event.services.remove(s)
-                      : event.services.add(s)),
+              for (int r = 0; r < kServices.length; r += 2)
+                Padding(
+                  padding:
+                      EdgeInsets.only(bottom: r + 2 < kServices.length ? 8 : 0),
+                  child: Row(
+                    children: [
+                      Expanded(child: _serviceChip(event, kServices[r])),
+                      const SizedBox(width: 8),
+                      if (r + 1 < kServices.length)
+                        Expanded(child: _serviceChip(event, kServices[r + 1]))
+                      else
+                        const Expanded(child: SizedBox()),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -621,8 +658,9 @@ class _ServiceChip extends StatelessWidget {
                 color: selected ? AppColors.success : theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(
-                    color:
-                        selected ? AppColors.success : theme.colorScheme.outline,
+                    color: selected
+                        ? AppColors.success
+                        : theme.colorScheme.outline,
                     width: 1.5),
               ),
               child: selected
@@ -633,8 +671,8 @@ class _ServiceChip extends StatelessWidget {
             Icon(serviceIcon(service), size: 18, color: AppColors.primary),
             const SizedBox(width: 6),
             Text(service,
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600)),
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

@@ -80,4 +80,3 @@ Future<void> _seedCategoriesIfEmpty() async {
     await box.put(category.id, category);
   }
 }
-

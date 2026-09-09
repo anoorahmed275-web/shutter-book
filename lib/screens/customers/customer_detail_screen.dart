@@ -11,7 +11,6 @@ import '../../utils/format.dart';
 import '../../utils/pipeline_status.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_status_badge.dart';
-import '../../widgets/common/service_tag.dart';
 import '../orders/order_detail_screen.dart';
 import '../payments/add_payment_sheet.dart';
 
@@ -91,13 +90,6 @@ class CustomerDetailScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                            '${orders.length} order${orders.length == 1 ? '' : 's'}',
-                            style: const TextStyle(
-                                color: Colors.white70, fontSize: 12)),
-                      ),
                     ],
                   ),
                 ),
@@ -121,7 +113,18 @@ class CustomerDetailScreen extends ConsumerWidget {
                 message: 'This customer has no bookings yet.',
               ),
             )
-          else
+          else ...[
+            // Order count sits on top of the order tiles, below the hero.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                '${orders.length} Order${orders.length == 1 ? '' : 's'}',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
             for (final o in orders)
               _BareOrderCard(
                 order: o,
@@ -132,6 +135,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+          ],
         ],
       ),
     );
@@ -238,7 +242,8 @@ class _BareOrderCard extends StatelessWidget {
                                 fontWeight: FontWeight.w700)),
                       const Spacer(),
                       if (order.bookingDate != null)
-                        Text('Booked ${Fmt.dayMonthYear.format(order.bookingDate!)}',
+                        Text(
+                            'Booked ${Fmt.dayMonthYear.format(order.bookingDate!)}',
                             style: theme.textTheme.bodySmall),
                     ],
                   ),
@@ -247,46 +252,37 @@ class _BareOrderCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final line in order.eventLines)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                            Fmt.dayMonthYear.format(line.date),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                        const SizedBox(width: 6),
-                                        Flexible(
-                                          child: Text(line.label,
-                                              style: theme.textTheme.bodyMedium,
-                                              overflow: TextOverflow.ellipsis),
-                                        ),
-                                      ],
-                                    ),
-                                    if (line.services.isNotEmpty)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 4),
-                                        child: Wrap(
-                                          spacing: 4,
-                                          runSpacing: 4,
-                                          children: line.services
-                                              .map((s) => ServiceTag(s))
-                                              .toList(),
-                                        ),
+                        child: ConstrainedBox(
+                          // Reserve room for up to 4 event lines so every order
+                          // tile shares a consistent height.
+                          constraints: const BoxConstraints(minHeight: 108),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Show up to 4 event days; more collapse to "...".
+                              for (final line in order.eventLines.take(4))
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Row(
+                                    children: [
+                                      Text(Fmt.dayMonthYear.format(line.date),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                  fontWeight: FontWeight.w600)),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(line.label,
+                                            style: theme.textTheme.bodyMedium,
+                                            overflow: TextOverflow.ellipsis),
                                       ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                              if (order.eventLines.length > 4)
+                                Text('...', style: theme.textTheme.bodyMedium),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -296,7 +292,10 @@ class _BareOrderCard extends StatelessWidget {
                           _amountLine(theme, 'Total', order.totalAmount,
                               AppColors.primary),
                           const SizedBox(height: 2),
-                          _amountLine(theme, 'Pending', balance,
+                          _amountLine(
+                              theme,
+                              'Pending',
+                              balance,
                               balance > 0
                                   ? AppColors.danger
                                   : AppColors.success),
@@ -307,8 +306,7 @@ class _BareOrderCard extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 12, vertical: 6),
                                 minimumSize: const Size(0, 0),
-                                tapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               icon: const Icon(Icons.add, size: 16),
                               label: const Text('Add Payment'),
@@ -328,19 +326,13 @@ class _BareOrderCard extends StatelessWidget {
             ),
             Container(
               width: double.infinity,
-              color: order.pipelineStatus.color,
+              color: order.effectiveStatus.color,
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  if (order.pipelineStatus == PipelineStatus.delivered) ...[
-                    const Icon(Icons.check, size: 14, color: Colors.white),
-                    const SizedBox(width: 4),
-                  ],
                   Text(
-                    order.pipelineStatus == PipelineStatus.delivered
-                        ? 'Completed'
-                        : order.pipelineStatus.label,
+                    order.effectiveStatus.label,
                     style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
@@ -364,8 +356,8 @@ class _BareOrderCard extends StatelessWidget {
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           Text(Fmt.money(amount),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700, color: valueColor)),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(fontWeight: FontWeight.w700, color: valueColor)),
         ],
       );
 }

@@ -6,6 +6,77 @@ import '../../theme/app_colors.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_empty_state.dart';
 
+/// Whether [c] is a custom colour (not one of the preset [_palette] swatches).
+bool _isCustomColor(Color c) =>
+    !_palette.any((p) => p.toARGB32() == c.toARGB32());
+
+/// RGB slider dialog for choosing a custom category colour. Returns the picked
+/// colour, or null if cancelled.
+Future<Color?> _showCustomColorPicker(BuildContext context, Color initial) {
+  Color temp = initial;
+  return showDialog<Color>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Custom colour'),
+      content: StatefulBuilder(
+        builder: (dialogContext, setSlider) {
+          Widget channel(String label, double value, Color tint,
+              ValueChanged<double> set) {
+            return Row(
+              children: [
+                SizedBox(width: 16, child: Text(label)),
+                Expanded(
+                  child: Slider(
+                    value: value,
+                    max: 255,
+                    activeColor: tint,
+                    onChanged: (v) => setSlider(() => set(v)),
+                  ),
+                ),
+                SizedBox(
+                  width: 30,
+                  child: Text('${value.round()}', textAlign: TextAlign.right),
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                height: 44,
+                decoration: BoxDecoration(
+                  color: temp,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.black12),
+                ),
+              ),
+              const SizedBox(height: 8),
+              channel('R', temp.r * 255, Colors.red,
+                  (v) => temp = temp.withValues(red: v / 255)),
+              channel('G', temp.g * 255, Colors.green,
+                  (v) => temp = temp.withValues(green: v / 255)),
+              channel('B', temp.b * 255, Colors.blue,
+                  (v) => temp = temp.withValues(blue: v / 255)),
+            ],
+          );
+        },
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(temp),
+          child: const Text('Select'),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Palette offered when picking a category colour.
 const _palette = <Color>[
   AppColors.primary,
@@ -51,8 +122,8 @@ class CategoryConfigScreen extends ConsumerWidget {
                     leading: Container(
                       width: 28,
                       height: 28,
-                      decoration:
-                          BoxDecoration(color: cat.color, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                          color: cat.color, shape: BoxShape.circle),
                     ),
                     title: Text(cat.name),
                     trailing: Row(
@@ -134,28 +205,66 @@ class CategoryConfigScreen extends ConsumerWidget {
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
-                children: _palette.map((c) {
-                  final isSelected = c.toARGB32() == selected.toARGB32();
-                  return GestureDetector(
-                    onTap: () => setSheet(() => selected = c),
+                children: [
+                  for (final c in _palette)
+                    GestureDetector(
+                      onTap: () => setSheet(() => selected = c),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: c.toARGB32() == selected.toARGB32()
+                                ? AppColors.textPrimary
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                        child: c.toARGB32() == selected.toARGB32()
+                            ? const Icon(Icons.check,
+                                color: AppColors.white, size: 20)
+                            : null,
+                      ),
+                    ),
+                  // Custom colour picker.
+                  GestureDetector(
+                    onTap: () async {
+                      final picked =
+                          await _showCustomColorPicker(ctx, selected);
+                      if (picked != null) setSheet(() => selected = picked);
+                    },
                     child: Container(
                       width: 40,
                       height: 40,
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: c,
                         shape: BoxShape.circle,
+                        gradient: const SweepGradient(colors: [
+                          Colors.red,
+                          Colors.yellow,
+                          Colors.green,
+                          Colors.cyan,
+                          Colors.blue,
+                          Colors.purple,
+                          Colors.red,
+                        ]),
                         border: Border.all(
-                          color: isSelected ? AppColors.textPrimary : Colors.transparent,
+                          color: _isCustomColor(selected)
+                              ? AppColors.textPrimary
+                              : Colors.transparent,
                           width: 3,
                         ),
                       ),
-                      child: isSelected
-                          ? const Icon(Icons.check,
-                              color: AppColors.white, size: 20)
-                          : null,
+                      child: Icon(
+                        _isCustomColor(selected) ? Icons.check : Icons.colorize,
+                        color: AppColors.white,
+                        size: 20,
+                      ),
                     ),
-                  );
-                }).toList(),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
               AppButton(

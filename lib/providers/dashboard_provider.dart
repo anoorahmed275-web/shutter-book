@@ -47,16 +47,15 @@ final dashboardStatsProvider = Provider<DashboardStats>((ref) {
 
   final pendingOrders =
       orders.where((o) => o.totalAmount - o.advanceAmount > 0).toList();
-  final pendingTotal =
-      pendingOrders.fold(0.0, (sum, o) => sum + o.balance);
+  final pendingTotal = pendingOrders.fold(0.0, (sum, o) => sum + o.balance);
 
   final thisMonthsBookings = orders.where((o) {
     return o.createdAt.year == now.year && o.createdAt.month == now.month;
   }).length;
 
   final advanceThisMonth = orders
-      .where((o) =>
-          o.createdAt.year == now.year && o.createdAt.month == now.month)
+      .where(
+          (o) => o.createdAt.year == now.year && o.createdAt.month == now.month)
       .fold(0.0, (sum, o) => sum + o.advanceAmount);
 
   final paymentsThisMonth = payments

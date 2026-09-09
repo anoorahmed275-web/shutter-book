@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:syncfusion_flutter_calendar/calendar.dart';
@@ -8,10 +10,7 @@ import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/format.dart';
-import '../../utils/pipeline_status.dart';
-import '../../widgets/common/app_status_badge.dart';
 import '../../widgets/common/order_card.dart';
-import '../orders/order_detail_screen.dart';
 import 'new_booking_form.dart';
 
 /// Accent-stripe palette cycled per day-card slot (HTML ORDER_SLOT_COLORS).
@@ -24,27 +23,47 @@ const _slotColors = [
   Color(0xFFC9C9C9),
 ];
 
-/// The memo marker is always drawn in red; only its shape is configurable.
-const Color _markerColor = AppColors.danger;
+/// Per-booking dot series shown under a booked date, cycled by booking index
+/// and capped at its length (6) — the max dots per day.
+const List<Color> _dayDotColors = [
+  Color(0xFF2EAF62), // green
+  Color(0xFF6C4AB6), // purple
+  Color(0xFFF3A6A6), // light red
+  Color(0xFFFFC94D), // yellow
+  Color(0xFF00BCD4), // cyan
+  Color(0xFFF57C00), // orange
+];
 
-/// Remote image used for the image-style marker.
-const String _markerImageUrl =
-    'https://i.pinimg.com/236x/79/39/33/7939339173feefb37c1e26ac95615429.jpg';
+/// Default memo-marker colour (red); the colour is now user-configurable.
+const Color _defaultMarkerColor = AppColors.danger;
+
+/// Preset colours offered in the marker colour picker (plus a custom option).
+const List<Color> _markerColors = [
+  _defaultMarkerColor,
+  Color(0xFF6C4AB6), // brand purple
+  Color(0xFF1565C0), // blue
+  Color(0xFF2E7D32), // green
+  Color(0xFFF57C00), // orange
+  Color(0xFFAD1457), // pink
+  Color(0xFF00838F), // teal
+  Color(0xFF212121), // near-black
+];
 
 /// Available memo-marker shapes shown in the picker.
-enum MarkerShape { circle, square, squareBox, circleFull, image }
+enum MarkerShape { circle, square, squareBox, circleFull, handCircle }
 
 const List<(MarkerShape, String)> _markerShapes = [
   (MarkerShape.circle, 'Circle'),
   (MarkerShape.square, 'Square'),
   (MarkerShape.squareBox, 'Square box'),
   (MarkerShape.circleFull, 'Circle full'),
-  (MarkerShape.image, 'Image'),
+  (MarkerShape.handCircle, 'Hand Circle'),
 ];
 
 /// Builds the memo marker for a given [shape] at [size], optionally wrapping a
 /// [child] (e.g. the day number). Shared by the month cells and the picker.
-Widget buildMarker(MarkerShape shape, {double size = 32, Widget? child}) {
+Widget buildMarker(MarkerShape shape,
+    {double size = 32, Color color = _defaultMarkerColor, Widget? child}) {
   switch (shape) {
     case MarkerShape.circle:
       return Container(
@@ -53,7 +72,7 @@ Widget buildMarker(MarkerShape shape, {double size = 32, Widget? child}) {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          border: Border.all(color: _markerColor, width: 2),
+          border: Border.all(color: color, width: 2),
         ),
         child: child,
       );
@@ -62,9 +81,9 @@ Widget buildMarker(MarkerShape shape, {double size = 32, Widget? child}) {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: _markerColor,
+          color: color,
         ),
         child: child,
       );
@@ -74,7 +93,7 @@ Widget buildMarker(MarkerShape shape, {double size = 32, Widget? child}) {
         height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: _markerColor,
+          color: color,
           borderRadius: BorderRadius.circular(6),
         ),
         child: child,
@@ -86,32 +105,72 @@ Widget buildMarker(MarkerShape shape, {double size = 32, Widget? child}) {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: _markerColor, width: 2),
+          border: Border.all(color: color, width: 2),
         ),
         child: child,
       );
-    case MarkerShape.image:
-      return Container(
+    case MarkerShape.handCircle:
+      // Organic, slightly irregular hand-drawn circle looped around the day
+      // number, painted in the selected colour.
+      return SizedBox(
         width: size,
         height: size,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          image: DecorationImage(
-            image: NetworkImage(_markerImageUrl),
-            fit: BoxFit.cover,
-          ),
+        child: CustomPaint(
+          painter: _HandCirclePainter(color: color, strokeWidth: size * 0.07),
+          child: Center(child: child),
         ),
-        child: child,
       );
   }
 }
 
 /// Whether a shape has a solid fill (so the day number should be white).
 bool _markerIsFilled(MarkerShape shape) =>
-    shape == MarkerShape.square ||
-    shape == MarkerShape.circleFull ||
-    shape == MarkerShape.image;
+    shape == MarkerShape.square || shape == MarkerShape.circleFull;
+
+/// Paints an organic, hand-drawn circle: a slightly wobbly, slightly
+/// over-shooting loop so it reads as sketched rather than geometric. The wobble
+/// is deterministic (sine-based) so the marker looks stable across rebuilds.
+class _HandCirclePainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+
+  const _HandCirclePainter({required this.color, this.strokeWidth = 2});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    // Slightly elliptical, a touch tilted, so it never looks machine-perfect.
+    final rx = size.width * 0.46;
+    final ry = size.height * 0.42;
+    const steps = 48;
+    const start = -0.6; // where the "pen" starts
+    const sweep = 2 * math.pi + 0.5; // overshoot so the loop crosses itself
+
+    final path = Path();
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      final a = start + sweep * t;
+      // Deterministic radial wobble for the hand-drawn feel.
+      final wobble =
+          1 + 0.05 * math.sin(a * 3 + 0.7) + 0.035 * math.sin(a * 5 + 2.1);
+      final x = center.dx + rx * wobble * math.cos(a);
+      final y = center.dy + ry * wobble * math.sin(a);
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_HandCirclePainter old) =>
+      old.color != color || old.strokeWidth != strokeWidth;
+}
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -157,9 +216,12 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _displayDate = DateTime.now();
   DateTime _selectedDate = DateTime.now();
 
-  /// Selected memo-marker shape. Always drawn in red; defaults to a filled
-  /// circle.
+  /// Selected memo-marker shape; defaults to a filled circle.
   MarkerShape _markerShape = MarkerShape.circleFull;
+
+  /// Selected memo-marker colour; defaults to the brand purple (same as the
+  /// today's-date highlight).
+  Color _markerColor = AppColors.primary;
 
   /// When on, the list shows every booking in the visible month; when off
   /// (default) it shows only the selected day's bookings.
@@ -193,35 +255,253 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
   void _showMarkerPicker() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Memo marker'),
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        content: RadioGroup<MarkerShape>(
-          groupValue: _markerShape,
-          onChanged: (v) {
-            if (v != null) setState(() => _markerShape = v);
-            Navigator.of(context).pop();
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (shape, label) in _markerShapes)
-                RadioListTile<MarkerShape>(
-                  value: shape,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Align(
-                    alignment: Alignment.centerLeft,
-                    child: buildMarker(shape, size: 34),
-                  ),
-                  secondary: Text(label),
-                ),
-            ],
+      builder: (_) => DefaultTabController(
+        length: 2,
+        child: AlertDialog(
+          title: const Text('Memo marker'),
+          contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
+          content: SizedBox(
+            width: 320,
+            height: 360,
+            child: StatefulBuilder(
+              builder: (context, setInner) {
+                // Apply a change to both the calendar and the dialog preview.
+                void apply(VoidCallback fn) {
+                  setState(fn);
+                  setInner(() {});
+                }
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Live preview of the current shape + colour.
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: buildMarker(
+                        _markerShape,
+                        size: 46,
+                        color: _markerColor,
+                        child: Text(
+                          '${_selectedDate.day}',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: _markerIsFilled(_markerShape)
+                                ? Colors.white
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const TabBar(
+                      tabs: [Tab(text: 'Shape'), Tab(text: 'Colour')],
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          _shapeTab(apply),
+                          _colorTab(apply),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('DONE'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Grid of marker shapes (drawn in the current colour) for the Shape tab.
+  Widget _shapeTab(void Function(VoidCallback) apply) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final (shape, label) in _markerShapes)
+            _pickerTile(
+              selected: _markerShape == shape,
+              label: label,
+              onTap: () => apply(() => _markerShape = shape),
+              child: buildMarker(shape, size: 34, color: _markerColor),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Preset colour swatches plus a custom-colour option for the Colour tab.
+  Widget _colorTab(void Function(VoidCallback) apply) {
+    final isPreset = _markerColors.contains(_markerColor);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        alignment: WrapAlignment.center,
+        children: [
+          for (final c in _markerColors)
+            _pickerTile(
+              selected: _markerColor == c,
+              onTap: () => apply(() => _markerColor = c),
+              child: _colorDot(c),
+            ),
+          _pickerTile(
+            selected: !isPreset,
+            label: 'Custom',
+            onTap: () => _showCustomColorDialog(apply),
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(colors: [
+                  Colors.red,
+                  Colors.yellow,
+                  Colors.green,
+                  Colors.cyan,
+                  Colors.blue,
+                  Colors.purple,
+                  Colors.red,
+                ]),
+              ),
+              child: Icon(
+                isPreset ? Icons.colorize : Icons.check,
+                size: 18,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _colorDot(Color c) => Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: c,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 2)],
+        ),
+      );
+
+  /// A tappable tile with a selection ring, used in both picker tabs.
+  Widget _pickerTile({
+    required bool selected,
+    required Widget child,
+    required VoidCallback onTap,
+    String? label,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 68,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: selected ? AppColors.primary.withValues(alpha: 0.08) : null,
+          border: Border.all(
+            color: selected ? AppColors.primary : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: 38, child: Center(child: child)),
+            if (label != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: const TextStyle(fontSize: 11),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// RGB slider dialog for picking a custom marker colour.
+  void _showCustomColorDialog(void Function(VoidCallback) apply) {
+    Color temp = _markerColor;
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Custom colour'),
+        content: StatefulBuilder(
+          builder: (context, setSlider) {
+            Widget channel(String label, double value, Color tint,
+                ValueChanged<double> set) {
+              return Row(
+                children: [
+                  SizedBox(width: 16, child: Text(label)),
+                  Expanded(
+                    child: Slider(
+                      value: value,
+                      max: 255,
+                      activeColor: tint,
+                      onChanged: (v) => setSlider(() => set(v)),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 30,
+                    child: Text('${value.round()}', textAlign: TextAlign.right),
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: temp,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.black12),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                channel('R', temp.r * 255, Colors.red,
+                    (v) => temp = temp.withValues(red: v / 255)),
+                channel('G', temp.g * 255, Colors.green,
+                    (v) => temp = temp.withValues(green: v / 255)),
+                channel('B', temp.b * 255, Colors.blue,
+                    (v) => temp = temp.withValues(blue: v / 255)),
+              ],
+            );
+          },
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('CANCEL'),
+          ),
+          TextButton(
+            onPressed: () {
+              apply(() => _markerColor = temp);
+              Navigator.of(context).pop();
+            },
+            child: const Text('SELECT'),
           ),
         ],
       ),
@@ -244,15 +524,20 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
             .where((p) => p.orderId == o.id)
             .fold(0.0, (s, p) => s + p.amount);
 
-    // Days that have at least one booking, mapped to the distinct category
-    // colours booked that day (capped at 3 dots, matching the cell design).
+    // One dot per booking on a date, coloured by the fixed dot series (green,
+    // purple, light red, yellow, cyan, orange), capped at 6 dots per day. Each
+    // event line counts, so a multi-event booking (or several bookings) on the
+    // same date shows one dot per event.
     final dayColors = <String, List<Color>>{};
     for (final o in orders) {
-      final k = '${o.eventDate.year}-${o.eventDate.month}-${o.eventDate.day}';
-      final type = o.eventTypes.isNotEmpty ? o.eventTypes.first : 'Other';
-      final color = categoryNotifier.colorFor(type);
-      final list = dayColors.putIfAbsent(k, () => <Color>[]);
-      if (!list.contains(color) && list.length < 3) list.add(color);
+      for (final line in o.eventLines) {
+        final d = line.date;
+        final k = '${d.year}-${d.month}-${d.day}';
+        final list = dayColors.putIfAbsent(k, () => <Color>[]);
+        if (list.length < _dayDotColors.length) {
+          list.add(_dayDotColors[list.length]);
+        }
+      }
     }
 
     final dayOrders = orders
@@ -272,164 +557,168 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
     final bottomOrders = monthOrders;
 
     return SafeArea(
-      child: Column(
-        children: [
-          // --- Month header: nav arrows, title, marker picker ---
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: () => _goToMonth(
-                    _displayDate.month == 1
-                        ? _displayDate.year - 1
-                        : _displayDate.year,
-                    _displayDate.month == 1 ? 12 : _displayDate.month - 1,
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      '${_displayDate.month} ${_monthNames[_displayDate.month - 1]} ${_displayDate.year}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 16),
+      // The whole screen scrolls top-to-bottom as one: header, calendar and
+      // the day/month lists move together instead of the calendar staying
+      // pinned above an inner scroll view.
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            // --- Month header: nav arrows, title, marker picker ---
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: () => _goToMonth(
+                      _displayDate.month == 1
+                          ? _displayDate.year - 1
+                          : _displayDate.year,
+                      _displayDate.month == 1 ? 12 : _displayDate.month - 1,
                     ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: () => _goToMonth(
-                    _displayDate.month == 12
-                        ? _displayDate.year + 1
-                        : _displayDate.year,
-                    _displayDate.month == 12 ? 1 : _displayDate.month + 1,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // --- Calendar (swipe changes month via onViewChanged) ---
-          SizedBox(
-            height: 300,
-            child: SfCalendar(
-              view: CalendarView.month,
-              headerHeight: 0,
-              controller: _calendarController,
-              dataSource: _OrderDataSource(orders, categoryNotifier.colorFor),
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              todayHighlightColor: AppColors.primary,
-              cellBorderColor: Colors.transparent,
-              selectionDecoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.14),
-                border: Border.all(color: AppColors.primary, width: 1.5),
-                borderRadius: BorderRadius.circular(8),
-                shape: BoxShape.rectangle,
-              ),
-              viewHeaderStyle: const ViewHeaderStyle(
-                dayTextStyle:
-                    TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              monthViewSettings: const MonthViewSettings(
-                showAgenda: false,
-                dayFormat: 'EEE',
-                appointmentDisplayMode: MonthAppointmentDisplayMode.none,
-              ),
-              monthCellBuilder: (context, details) =>
-                  _buildMonthCell(context, details, dayColors),
-              onViewChanged: (details) {
-                // Keep the header in sync when the user swipes between months.
-                final dates = details.visibleDates;
-                final mid = dates[dates.length ~/ 2];
-                if (mid.year != _displayDate.year ||
-                    mid.month != _displayDate.month) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      setState(() => _displayDate = DateTime(mid.year, mid.month));
-                    }
-                  });
-                }
-              },
-              onTap: (details) {
-                if (details.date != null &&
-                    (details.targetElement == CalendarElement.calendarCell ||
-                        details.targetElement == CalendarElement.appointment)) {
-                  setState(() => _selectedDate = details.date!);
-                }
-              },
-            ),
-          ),
-          const Divider(height: 1),
-          // --- Scrollable lower area: selected day + recent orders ---
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
+                  Expanded(
+                    child: Center(
                       child: Text(
-                        Fmt.fullDate.format(_selectedDate),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        '${_displayDate.month} ${_monthNames[_displayDate.month - 1]} ${_displayDate.year}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600, fontSize: 16),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Memo marker',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.brush_outlined,
-                          color: _markerColor),
-                      onPressed: _showMarkerPicker,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: () => _goToMonth(
+                      _displayDate.month == 12
+                          ? _displayDate.year + 1
+                          : _displayDate.year,
+                      _displayDate.month == 12 ? 1 : _displayDate.month + 1,
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            // --- Calendar (swipe changes month via onViewChanged) ---
+            SizedBox(
+              height: 300,
+              child: SfCalendar(
+                view: CalendarView.month,
+                headerHeight: 0,
+                controller: _calendarController,
+                dataSource: _OrderDataSource(orders, categoryNotifier.colorFor),
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                todayHighlightColor: AppColors.primary,
+                cellBorderColor: Colors.transparent,
+                // The custom month cell (_buildMonthCell) draws its own
+                // selection ring, so disable Syncfusion's built-in selection
+                // border here to avoid a doubled border on the selected day.
+                selectionDecoration: const BoxDecoration(),
+                viewHeaderStyle: const ViewHeaderStyle(
+                  dayTextStyle:
+                      TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
-                if (dayOrders.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text('No bookings on this day.',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                  )
-                else
-                  for (int i = 0; i < dayOrders.length; i++)
-                    _DayEventCard(
-                      order: dayOrders[i],
-                      customerName: nameFor(dayOrders[i].customerId),
-                      accent: _slotColors[i % _slotColors.length],
-                    ),
-                const SizedBox(height: 16),
-                // --- Monthly orders section, shown only when toggle is on ---
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text('Monthly orders',
-                          style: Theme.of(context).textTheme.titleMedium),
-                    ),
-                    Switch(
-                      value: _showAllMonth,
-                      onChanged: (v) => setState(() => _showAllMonth = v),
-                    ),
-                  ],
+                monthViewSettings: const MonthViewSettings(
+                  showAgenda: false,
+                  dayFormat: 'EEE',
+                  appointmentDisplayMode: MonthAppointmentDisplayMode.none,
                 ),
-                if (_showAllMonth) ...[
-                  const SizedBox(height: 8),
-                  if (bottomOrders.isEmpty)
+                monthCellBuilder: (context, details) =>
+                    _buildMonthCell(context, details, dayColors),
+                onViewChanged: (details) {
+                  // Keep the header in sync when the user swipes between months.
+                  final dates = details.visibleDates;
+                  final mid = dates[dates.length ~/ 2];
+                  if (mid.year != _displayDate.year ||
+                      mid.month != _displayDate.month) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        setState(
+                            () => _displayDate = DateTime(mid.year, mid.month));
+                      }
+                    });
+                  }
+                },
+                onTap: (details) {
+                  if (details.date != null &&
+                      (details.targetElement == CalendarElement.calendarCell ||
+                          details.targetElement ==
+                              CalendarElement.appointment)) {
+                    setState(() => _selectedDate = details.date!);
+                  }
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            // --- Lower area: selected day + recent orders ---
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          Fmt.fullDate.format(_selectedDate),
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Memo marker',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.brush_outlined, color: _markerColor),
+                        onPressed: _showMarkerPicker,
+                      ),
+                      Tooltip(
+                        message: 'Show all monthly orders',
+                        child: Switch(
+                          value: _showAllMonth,
+                          onChanged: (v) => setState(() => _showAllMonth = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (dayOrders.isEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text('No bookings this month.',
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text('No bookings on this day.',
                           style: Theme.of(context).textTheme.bodyMedium),
                     )
                   else
-                    for (final o in bottomOrders)
+                    for (int i = 0; i < dayOrders.length; i++)
                       OrderCard(
-                        order: o,
-                        customerName: nameFor(o.customerId),
-                        customerPhone: phoneFor(o.customerId),
-                        paid: paidFor(o),
+                        order: dayOrders[i],
+                        customerName: nameFor(dayOrders[i].customerId),
+                        customerPhone: phoneFor(dayOrders[i].customerId),
+                        paid: paidFor(dayOrders[i]),
+                        accentStripe: _slotColors[i % _slotColors.length],
                       ),
+                  const SizedBox(height: 16),
+                  // --- Monthly orders section, toggled from the header switch ---
+                  Text('Monthly orders',
+                      style: Theme.of(context).textTheme.titleMedium),
+                  if (_showAllMonth) ...[
+                    const SizedBox(height: 8),
+                    if (bottomOrders.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text('No bookings this month.',
+                            style: Theme.of(context).textTheme.bodyMedium),
+                      )
+                    else
+                      for (final o in bottomOrders)
+                        OrderCard(
+                          order: o,
+                          customerName: nameFor(o.customerId),
+                          customerPhone: phoneFor(o.customerId),
+                          paid: paidFor(o),
+                        ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -450,9 +739,10 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     // The day number is white on today's fill or on a solid marker; otherwise
     // it uses the default text colour.
-    final Color numText = isToday || (hasBooking && _markerIsFilled(_markerShape))
-        ? Colors.white
-        : (theme.textTheme.bodyLarge?.color ?? Colors.black);
+    final Color numText =
+        isToday || (hasBooking && _markerIsFilled(_markerShape))
+            ? Colors.white
+            : (theme.textTheme.bodyLarge?.color ?? Colors.black);
 
     final numberText = Text(
       '${date.day}',
@@ -481,114 +771,38 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             hasBooking
-                ? buildMarker(_markerShape, size: 28, child: numberText)
+                ? buildMarker(_markerShape,
+                    size: 28, color: _markerColor, child: numberText)
                 : SizedBox(
                     width: 28, height: 28, child: Center(child: numberText)),
-            // Category dots (rings) beneath a booked day, à la the design spec.
+            // One ring dot per booking beneath a booked day (max 6), coloured
+            // by the fixed dot series. FittedBox keeps them within the cell.
             if (hasBooking)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final c in colors)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        margin: const EdgeInsets.symmetric(horizontal: 1),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: c, width: 2),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A compact day-card for the calendar's selected-day list and the month
-/// bookings sheet. Mirrors the HTML `.day-card`: colored stripe + date + types
-/// + customer + venue + status badge. Tapping opens the order detail.
-class _DayEventCard extends StatelessWidget {
-  final Order order;
-  final String customerName;
-  final Color accent;
-
-  const _DayEventCard({
-    required this.order,
-    required this.customerName,
-    required this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)),
-      ),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: theme.colorScheme.outline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 5, color: accent),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(Fmt.dayMonthYear.format(order.eventDate),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                            color: accent, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(order.eventTypes.join(', '),
-                        style: theme.textTheme.titleMedium),
-                    Text(customerName, style: theme.textTheme.bodyMedium),
-                    if (order.venue != null && order.venue!.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.place_outlined,
-                              size: 14,
-                              color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(order.venue!,
-                                style: theme.textTheme.bodySmall,
-                                overflow: TextOverflow.ellipsis),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final c in colors)
+                        Container(
+                          width: 7,
+                          height: 7,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: c, width: 2),
                           ),
-                        ],
-                      ),
+                        ),
                     ],
-                    const SizedBox(height: 8),
-                    AppStatusBadge(
-                      label: order.pipelineStatus.label,
-                      color: order.pipelineStatus.color,
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
           ],
         ),
       ),
-    ),
     );
   }
 }
+

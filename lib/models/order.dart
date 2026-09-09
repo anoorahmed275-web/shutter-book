@@ -122,6 +122,12 @@ class Order extends HiveObject {
   @HiveField(14)
   List<EventItem>? events;
 
+  /// When set, the order is in the Recycle Bin (soft-deleted). It is hidden
+  /// from every list and permanently purged 30 days after this timestamp.
+  /// Local-only — not sent to / read from the server.
+  @HiveField(15)
+  DateTime? deletedAt;
+
   Order({
     required this.id,
     required this.customerId,
@@ -138,10 +144,26 @@ class Order extends HiveObject {
     this.bookingDate,
     this.services,
     this.events,
+    this.deletedAt,
   })  : eventDate = eventDate ?? DateTime.now(),
         createdAt = createdAt ?? DateTime.now();
 
   double get balance => totalAmount - advanceAmount;
+
+  /// The stage shown to the user. A booking auto-advances to In Progress once
+  /// its event day has ended (11:59:59 pm on the event date). Completed is set
+  /// manually via [OrderNotifier.updateStatus] and, once set, always wins.
+  PipelineStatus get effectiveStatus {
+    if (pipelineStatus == PipelineStatus.delivered) {
+      return PipelineStatus.delivered;
+    }
+    final endOfEventDay =
+        DateTime(eventDate.year, eventDate.month, eventDate.day, 23, 59, 59);
+    if (!DateTime.now().isBefore(endOfEventDay)) {
+      return PipelineStatus.ready;
+    }
+    return PipelineStatus.booked;
+  }
 
   factory Order.fromJson(Map<String, dynamic> json) => Order(
         id: json['id'] as String,

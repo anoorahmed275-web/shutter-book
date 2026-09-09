@@ -13,23 +13,78 @@ Box<Order> get _box => Hive.box<Order>(HiveBoxes.orders);
 /// assigns the authoritative order code (PVG{year}{seq}); locally we show a
 /// provisional code immediately and reconcile with the server's on save.
 class OrderNotifier extends StateNotifier<List<Order>> {
-  OrderNotifier(this._api) : super(_box.values.toList()) {
+  OrderNotifier(this._api) : super(_visibleOrders()) {
+    _purgeExpired();
     _box.listenable().addListener(_refresh);
   }
 
   final ApiClient _api;
 
-  void _refresh() => state = _box.values.toList();
+  /// How long a deleted order stays in the Recycle Bin before it is purged.
+  static const recycleBinRetention = Duration(days: 30);
+
+  /// Live orders (everything not in the Recycle Bin). All screens watch this,
+  /// so soft-deleted orders disappear from the app automatically.
+  static List<Order> _visibleOrders() =>
+      _box.values.where((o) => o.deletedAt == null).toList();
+
+  void _refresh() => state = _visibleOrders();
+
+  /// Orders currently in the Recycle Bin, most recently deleted first.
+  List<Order> get deletedOrders =>
+      _box.values.where((o) => o.deletedAt != null).toList()
+        ..sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!));
+
+  /// Days left before a binned order is auto-purged (0 = due now).
+  int daysLeftInBin(Order order) {
+    if (order.deletedAt == null) return 0;
+    final purgeOn = order.deletedAt!.add(recycleBinRetention);
+    return purgeOn.difference(DateTime.now()).inDays.clamp(0, 30);
+  }
+
+  /// Permanently removes bin items whose 30-day retention has elapsed.
+  void _purgeExpired() {
+    final cutoff = DateTime.now().subtract(recycleBinRetention);
+    final expired = _box.values
+        .where((o) => o.deletedAt != null && o.deletedAt!.isBefore(cutoff))
+        .map((o) => o.id)
+        .toList();
+    for (final id in expired) {
+      deleteForever(id);
+    }
+  }
 
   Future<void> refresh() async {
     try {
       final rows = await _api.listAll('/orders/');
-      final items =
-          rows.map((e) => Order.fromJson(e as Map<String, dynamic>)).toList();
-      await _box.clear();
-      for (final o in items) {
-        await _box.put(o.id, o);
+      // Parse each row independently so one malformed order can't discard the
+      // whole list. Bad rows are logged and skipped instead of aborting sync.
+      final items = <Order>[];
+      for (final e in rows) {
+        try {
+          items.add(Order.fromJson(e as Map<String, dynamic>));
+        } catch (err) {
+          debugPrint('order parse failed (skipped): $err\n  row: $e');
+        }
       }
+      debugPrint('orders fetched: ${rows.length}, parsed: ${items.length}');
+      // Preserve the local Recycle Bin across the re-fetch: the server doesn't
+      // track soft-deletes, so carry deletedAt over onto the refreshed copies
+      // and keep any bin items the server no longer returns.
+      final binned = _box.values.where((o) => o.deletedAt != null).toList();
+      final binnedAt = {for (final o in binned) o.id: o.deletedAt};
+      await _box.clear();
+      final seen = <String>{};
+      for (final o in items) {
+        o.deletedAt = binnedAt[o.id];
+        await _box.put(o.id, o);
+        seen.add(o.id);
+      }
+      // Re-add bin items that vanished server-side so they aren't lost.
+      for (final o in binned) {
+        if (!seen.contains(o.id)) await _box.put(o.id, o);
+      }
+      _purgeExpired();
     } catch (e) {
       debugPrint('order refresh failed: $e');
     }
@@ -126,8 +181,8 @@ class OrderNotifier extends StateNotifier<List<Order>> {
     if (order == null) return;
     order.pipelineStatus = status;
     order.save();
-    unawaited(_safe(() => _api.patch('/orders/$orderId/',
-        data: {'pipelineStatus': status.name})));
+    unawaited(_safe(() => _api
+        .patch('/orders/$orderId/', data: {'pipelineStatus': status.name})));
   }
 
   void update(Order order) {
@@ -135,10 +190,52 @@ class OrderNotifier extends StateNotifier<List<Order>> {
     unawaited(_patch(order));
   }
 
+  /// Moves an order to the Recycle Bin (soft delete). The server copy is kept
+  /// so it can be restored; it's only removed when permanently deleted.
+  void delete(String orderId) {
+    final order = _box.get(orderId);
+    if (order == null || order.deletedAt != null) return;
+    order.deletedAt = DateTime.now();
+    order.save();
+    _refresh();
+  }
+
+  /// Moves several orders to the Recycle Bin (bulk selection on Orders screen).
+  void deleteMany(Iterable<String> orderIds) {
+    for (final id in orderIds.toList()) {
+      delete(id);
+    }
+  }
+
+  /// Restores an order from the Recycle Bin back into the live list.
+  void restore(String orderId) {
+    final order = _box.get(orderId);
+    if (order == null) return;
+    order.deletedAt = null;
+    order.save();
+    _refresh();
+  }
+
+  /// Permanently deletes an order (locally and on the server). Used by the
+  /// Recycle Bin's "Delete forever" and by the 30-day auto-purge.
+  void deleteForever(String orderId) {
+    if (!_box.containsKey(orderId)) return;
+    _box.delete(orderId);
+    unawaited(_safe(() => _api.delete('/orders/$orderId/')));
+  }
+
+  /// Permanently deletes everything in the Recycle Bin.
+  void emptyRecycleBin() {
+    for (final id in deletedOrders.map((o) => o.id).toList()) {
+      deleteForever(id);
+    }
+  }
+
   Order? byId(String id) => _box.get(id);
 
-  List<Order> forCustomer(String customerId) =>
-      _box.values.where((o) => o.customerId == customerId).toList();
+  List<Order> forCustomer(String customerId) => _box.values
+      .where((o) => o.customerId == customerId && o.deletedAt == null)
+      .toList();
 
   Future<void> _patch(Order order) =>
       _safe(() => _api.patch('/orders/${order.id}/', data: order.toJson()));
@@ -158,6 +255,5 @@ class OrderNotifier extends StateNotifier<List<Order>> {
   }
 }
 
-final orderProvider =
-    StateNotifierProvider<OrderNotifier, List<Order>>(
-        (ref) => OrderNotifier(ref.watch(apiClientProvider)));
+final orderProvider = StateNotifierProvider<OrderNotifier, List<Order>>(
+    (ref) => OrderNotifier(ref.watch(apiClientProvider)));

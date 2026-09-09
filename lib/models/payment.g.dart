@@ -60,13 +60,14 @@ class PaymentAdapter extends TypeAdapter<Payment> {
       date: fields[3] as DateTime,
       type: fields[4] as PaymentType,
       method: fields[5] == null ? 'Cash' : fields[5] as String,
+      note: fields[6] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Payment obj) {
     writer
-      ..writeByte(6)
+      ..writeByte(7)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -78,7 +79,9 @@ class PaymentAdapter extends TypeAdapter<Payment> {
       ..writeByte(4)
       ..write(obj.type)
       ..writeByte(5)
-      ..write(obj.method);
+      ..write(obj.method)
+      ..writeByte(6)
+      ..write(obj.note);
   }
 
   @override

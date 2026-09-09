@@ -39,6 +39,7 @@ class PaymentNotifier extends StateNotifier<List<Payment>> {
     required PaymentType type,
     DateTime? date,
     String method = 'Cash',
+    String? note,
   }) {
     final payment = Payment(
       id: const Uuid().v4(),
@@ -47,6 +48,7 @@ class PaymentNotifier extends StateNotifier<List<Payment>> {
       type: type,
       date: date,
       method: method,
+      note: note,
     );
     _box.put(payment.id, payment);
     unawaited(_push(payment));
@@ -75,6 +77,5 @@ class PaymentNotifier extends StateNotifier<List<Payment>> {
   }
 }
 
-final paymentProvider =
-    StateNotifierProvider<PaymentNotifier, List<Payment>>(
-        (ref) => PaymentNotifier(ref.watch(apiClientProvider)));
+final paymentProvider = StateNotifierProvider<PaymentNotifier, List<Payment>>(
+    (ref) => PaymentNotifier(ref.watch(apiClientProvider)));

@@ -10,10 +10,10 @@ import '../profile/profile_screen.dart';
 import 'category_config_screen.dart';
 import 'feedback_screen.dart';
 import 'privacy_policy_screen.dart';
+import 'recycle_bin_screen.dart';
 import 'upgrade_pro_screen.dart';
 
-const _shareMessage =
-    'Check out PVG App — Photography Studio Management App.';
+const _shareMessage = 'Check out PVG App — Photography Studio Management App.';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -33,28 +33,25 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: 'Unlock premium studio features',
               highlight: true,
               onTap: () => _push(context, const UpgradeProScreen())),
-
           _sectionLabel(context, 'Account'),
           _tile(context,
               icon: Icons.person_outline,
               title: 'Profile',
               subtitle: ref.watch(currentUserProvider)?.displayBusinessName ??
                   'PVG App',
+              highlight: true,
               onTap: () => _push(context, const ProfileScreen())),
-
-          _sectionLabel(context, 'Appearance'),
-          _tile(context,
-              icon: Icons.palette_outlined,
-              title: 'Theme',
-              subtitle: themeMode == ThemeMode.dark ? 'Dark' : 'Light',
-              onTap: () => _showThemeDialog(context, ref, themeMode)),
-
           _sectionLabel(context, 'Studio'),
           _tile(context,
               icon: Icons.category_outlined,
               title: 'Type Configuration',
               subtitle: 'Manage booking types & colours',
               onTap: () => _push(context, const CategoryConfigScreen())),
+          _tile(context,
+              icon: Icons.delete_outline,
+              title: 'Recycle Bin',
+              subtitle: 'Restore deleted orders (kept 30 days)',
+              onTap: () => _push(context, const RecycleBinScreen())),
           Builder(builder: (context) {
             final on = ref.watch(notificationsEnabledProvider);
             return SwitchListTile(
@@ -73,8 +70,12 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(notificationsEnabledProvider.notifier).set(v),
             );
           }),
-
           _sectionLabel(context, 'More'),
+          _tile(context,
+              icon: Icons.palette_outlined,
+              title: 'Theme',
+              subtitle: themeMode == ThemeMode.dark ? 'Dark' : 'Light',
+              onTap: () => _showThemeDialog(context, ref, themeMode)),
           _tile(context,
               icon: Icons.ios_share,
               title: 'Share App',
@@ -83,7 +84,9 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.help_outline,
               title: 'Help & Support',
               onTap: () => _push(
-                  context, const FeedbackScreen(title: 'Help & Support'))),
+                  context,
+                  const FeedbackScreen(
+                      title: 'Help & Support', requireContact: true))),
           _tile(context,
               icon: Icons.rate_review_outlined,
               title: 'Feedback',
@@ -93,7 +96,6 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.privacy_tip_outlined,
               title: 'Privacy Policy',
               onTap: () => _push(context, const PrivacyPolicyScreen())),
-
           const Divider(height: 24),
           ListTile(
             leading: const Icon(Icons.logout, color: AppColors.danger),
@@ -108,8 +110,8 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _push(BuildContext context, Widget screen) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => screen));
+  void _push(BuildContext context, Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   Widget _tile(BuildContext context,
       {required IconData icon,
@@ -119,9 +121,7 @@ class SettingsScreen extends ConsumerWidget {
       required VoidCallback onTap}) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: highlight
-            ? AppColors.primary
-            : AppColors.primaryLight,
+        backgroundColor: highlight ? AppColors.primary : AppColors.primaryLight,
         child: Icon(icon,
             color: highlight ? AppColors.white : AppColors.primary, size: 20),
       ),

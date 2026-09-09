@@ -37,7 +37,8 @@ class AuthRepository {
     if (res.statusCode == 201) {
       return User.fromJson(res.data['user'] as Map<String, dynamic>);
     }
-    throw ApiException(apiErrorMessage(res.data, fallback: 'Registration failed'),
+    throw ApiException(
+        apiErrorMessage(res.data, fallback: 'Registration failed'),
         res.statusCode);
   }
 
@@ -102,7 +103,8 @@ class AuthRepository {
       if (phone != null) 'phone': phone,
       if (businessName != null) 'businessName': businessName,
       if (address != null) 'address': address,
-      if (newPassword != null && newPassword.isNotEmpty) 'newPassword': newPassword,
+      if (newPassword != null && newPassword.isNotEmpty)
+        'newPassword': newPassword,
     };
     final res = await _api.patch('/auth/me/', data: data);
     if (res.statusCode == 200) {

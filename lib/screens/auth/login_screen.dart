@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/app_config_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/sync_provider.dart';
@@ -7,6 +8,7 @@ import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/common/app_button.dart';
+import '../../widgets/common/app_logo.dart';
 import '../../widgets/main_shell.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
@@ -62,6 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final branding = ref.watch(appConfigProvider);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -71,14 +74,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             child: ListView(
               children: [
                 const SizedBox(height: 40),
-                const Center(
-                  child: Image(
-                    image: AssetImage('assets/images/app_logo.jpg'),
-                    width: 140,
-                    height: 140,
-                  ),
+                Center(
+                  child: AppLogo(bytes: branding.logoBytes, size: 140),
                 ),
-                AppSpacing.gapLg,
+                AppSpacing.gapMd,
+                Text(branding.appName,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+                AppSpacing.gapSm,
                 Text('Welcome back to your studio',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall),
@@ -109,8 +113,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),
-                  validator: (v) =>
-                      (v == null || v.isEmpty) ? 'This field is required' : null,
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'This field is required'
+                      : null,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
@@ -128,7 +133,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 AppSpacing.gapSm,
-                AppButton(label: _busy ? 'Logging in…' : 'Login', onPressed: _submit),
+                AppButton(
+                    label: _busy ? 'Logging in…' : 'Login', onPressed: _submit),
                 AppSpacing.gapMd,
                 AppButton(
                   label: 'Create a new account',
