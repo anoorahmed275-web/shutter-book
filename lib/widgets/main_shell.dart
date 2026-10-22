@@ -55,6 +55,7 @@ class MainShellState extends State<MainShell> {
         shape: const CircularNotchedRectangle(),
         notchMargin: 10,
         height: 64,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [

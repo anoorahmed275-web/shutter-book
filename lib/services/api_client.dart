@@ -18,7 +18,7 @@ String resolveBaseUrl() {
   //     return 'http://10.0.2.2:8000/api/v1';
   //   }
   //   return 'http://127.0.0.1:8000/api/v1';
-  return 'https://backend-pvg.onrender.com/api/v1';
+  return 'https://orange-donkey-207003.hostingersite.com/api/v1';
 }
 
 /// Persists JWT tokens (and the active user id) in the platform secure store.

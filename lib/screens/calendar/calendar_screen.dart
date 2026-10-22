@@ -580,7 +580,7 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
                   Expanded(
                     child: Center(
                       child: Text(
-                        '${_displayDate.month} ${_monthNames[_displayDate.month - 1]} ${_displayDate.year}',
+                        '${_monthNames[_displayDate.month - 1]} ${_displayDate.year}',
                         style: const TextStyle(
                             fontWeight: FontWeight.w600, fontSize: 16),
                       ),
