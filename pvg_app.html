@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ShutterBook — Studio Manager</title>
+<title>PVG App — Studio Manager</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
   /* =========================================================
-     ShutterBook — HTML/CSS recreation of the Flutter UI.
+     PVG App — HTML/CSS recreation of the Flutter UI.
      Design tokens mirror UI_SPEC.md (lib/theme/*).
      Brand: Purple + White. Fonts: DM Serif Display + DM Sans.
      ========================================================= */
@@ -132,6 +132,12 @@
   .dc-title{font-size:14px;font-weight:700;color:var(--text)}
   .dash-card.grad .dc-title{color:#fff}
   .dc-sub{font-size:12px;color:var(--text-2)}
+  .metric-big{font-family:var(--serif);font-size:22px;font-weight:800;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .mini{background:var(--bg);border-radius:12px;padding:12px}
+  .mini-v{font-size:24px;font-weight:800}
+  .mini-l{font-size:12px;color:var(--text-2);margin-top:2px}
+  .dash-month{padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
   .dash-card.grad .dc-sub{color:var(--primary-light)}
   .dc-pill{font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;background:var(--primary-light);color:var(--primary)}
   .dash-card.grad .dc-pill{background:rgba(255,255,255,.2);color:#fff}
@@ -197,6 +203,49 @@
   .btn-pay{margin-top:10px;background:var(--success);color:#fff;border:none;border-radius:12px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
   .btn-pay svg{width:16px;height:16px}
 
+  /* ===== Order quick-range chips ===== */
+  .range-chips{display:flex;gap:8px;margin-top:12px;overflow-x:auto}
+  .range-chips::-webkit-scrollbar{height:0}
+  .rchip{flex:0 0 auto;padding:8px 14px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .rchip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+  /* ===== Order card (redesigned) ===== */
+  .order-card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);padding:16px;margin-bottom:12px;cursor:pointer;overflow:hidden}
+  .oc-top,.oc-bottom{display:flex;justify-content:space-between;gap:12px}
+  .oc-bottom{align-items:flex-start}
+  .oc-l{min-width:0;flex:1}
+  .oc-r{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+  .oc-name{font-size:16px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .oc-code{font-size:13px;font-weight:700;color:var(--text-2);letter-spacing:.3px}
+  .oc-sub{font-size:12px;color:var(--text-2);margin-top:1px}
+  .oc-date{font-size:12px;color:var(--text-2);margin-top:1px}
+  .oc-date .oc-k{font-weight:700;color:var(--text)}
+  .oc-div{height:1px;background:var(--border);margin:12px 0}
+  .oc-events{display:flex;flex-direction:column;gap:5px}
+  .oc-ev{display:flex;align-items:baseline;gap:10px;font-size:13px}
+  .oc-ev-date{font-weight:700;color:var(--text);white-space:nowrap;flex-shrink:0}
+  .oc-ev-type{color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .oc-ribbon{margin:14px -16px -16px;padding:8px 16px;color:#fff;font-size:12px;font-weight:700;letter-spacing:.4px;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
+  .oc-ribbon svg{width:14px;height:14px}
+
+  /* ===== Order detail sections ===== */
+  .od-section{background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);padding:16px;margin-bottom:12px}
+  .od-sec-h{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--text);margin-bottom:12px}
+  .od-sec-h svg{width:18px;height:18px;color:var(--primary)}
+  .od-item{padding:14px 0;border-top:1px solid var(--border)}
+  .od-item:first-of-type{border-top:none;padding-top:0}
+  .od-item-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .od-item-code{font-size:13px;font-weight:700;color:var(--text-2)}
+  .od-kv{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:2px 0}
+  .od-kv span{color:var(--text-2)}
+  .od-kv b{color:var(--text)}
+  .od-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+  /* ===== Segmented method chooser (Cash / UPI) ===== */
+  .seg{display:flex;gap:8px}
+  .seg-opt{flex:1;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+  .seg-opt.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+
   /* ===== Empty state ===== */
   .empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:60px 24px}
   .empty .circ{width:80px;height:80px;border-radius:50%;background:var(--primary-light);display:grid;place-items:center;margin-bottom:16px}
@@ -233,6 +282,8 @@
   .od-hero .ph{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.7);font-size:13px;margin-top:2px}
   .od-hero .ph svg{width:14px;height:14px}
   .od-hero .oc{color:rgba(255,255,255,.7);font-size:12px;margin-top:2px}
+  .hero-edit{flex-shrink:0;background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:12px;width:40px;height:40px;display:grid;place-items:center;cursor:pointer}
+  .hero-edit svg{width:19px;height:19px}
 /* NEW */
   .od-hero .tbv{font-size:12px;font-weight:600;letter-spacing:1.2px;color:rgba(255,255,255,.75);margin-top:18px;text-align:center}
   .od-hero .total{font-size:30px;font-weight:800;margin-top:4px;text-align:center}
@@ -283,8 +334,19 @@
   .cal-cell.today{background:var(--primary);color:#fff}
   .cal-cell.selected{border-color:var(--primary)}
   .cal-cell.today.selected{border-color:#fff}
+  .cal-num{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;line-height:1}
+  .cal-cell.has-order .cal-num{box-shadow:0 2px 6px rgba(75,46,131,.25)}
+  /* Memo-marker picker */
+  .marker-list{display:flex;flex-direction:column;gap:2px;margin:6px 0 2px}
+  .mk-row{display:flex;align-items:center;gap:18px;padding:10px 6px;cursor:pointer;border-radius:8px}
+  .mk-row:hover{background:var(--primary-light)}
+  .mk-radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--text-2);display:grid;place-items:center;flex:none}
+  .mk-row.sel .mk-radio{border-color:var(--primary)}
+  .mk-row.sel .mk-radio::after{content:'';width:12px;height:12px;border-radius:50%;background:var(--primary)}
+  .mk-swatch{width:34px;height:34px;border-radius:8px;flex:none;box-shadow:0 1px 3px rgba(0,0,0,.2)}
   .cal-dots{display:flex;gap:2px;margin-top:3px;flex-wrap:wrap;justify-content:center;max-width:21px;row-gap:3px}
   .cal-dots i{width:5px;height:5px;border-radius:50%;display:block}
+  .cal-wrap{touch-action:pan-y}
   .cal-divider{height:1px;background:var(--border);margin:12px 0 0}
   .cal-dayhead{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 6px}
   .cal-dayhead .d{font-size:16px;font-weight:600}
@@ -312,6 +374,10 @@
   .settile .stt{font-size:15px;font-weight:500}
   .settile.hl .stt{font-weight:700}
   .settile .sts{font-size:12px;color:var(--text-2);margin-top:1px}
+  .settile .switch{width:44px;height:26px;border-radius:999px;background:var(--border);position:relative;flex-shrink:0;transition:background .18s}
+  .settile .switch.on{background:var(--primary)}
+  .settile .switch::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .18s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .settile .switch.on::after{left:21px}
   .settile .chev{color:var(--text-2);display:flex}
   .settile .chev svg{width:20px;height:20px}
   .settile.danger{color:var(--danger)}
@@ -344,6 +410,10 @@
   .reminder .rt{font-size:14px;font-weight:500}
   .reminder .rs{font-size:12px;color:var(--text-2)}
   .reminder .rd{font-size:12px;color:var(--text-2);flex-shrink:0}
+  .ralert-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+  .rdel{background:none;border:none;color:var(--text-2);cursor:pointer;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;padding:0}
+  .rdel:hover{background:var(--primary-light);color:var(--danger)}
+  .rdel svg{width:16px;height:16px}
 
   /* ===== Category config ===== */
   .catrow{display:flex;align-items:center;gap:12px;padding:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:var(--card-shadow);margin-bottom:8px}
@@ -450,6 +520,21 @@
   .ev-mopt.on .tick svg{display:block}
   .ev-add{display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center;padding:12px;border:1.4px dashed var(--border);border-radius:12px;background:none;color:var(--primary);font-size:14px;font-weight:600;cursor:pointer;margin-bottom:8px}
   .ev-add svg{width:18px;height:18px}
+  /* ===== Per-event services (icon checkbox chips) ===== */
+  .ev-svc-label{font-size:12px;color:var(--text-2);font-weight:500;margin-bottom:6px}
+  .svc-select{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .svc-chip{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;text-align:left;min-width:0}
+  .svc-chip.on{border-color:var(--primary);background:var(--primary-light)}
+  .svc-ck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--border);display:grid;place-items:center;flex:none;background:var(--surface)}
+  .svc-chip.on .svc-ck{background:var(--success);border-color:var(--success)}
+  .svc-ck svg{width:12px;height:12px;color:#fff;display:none}
+  .svc-chip.on .svc-ck svg{display:block}
+  .svc-chip>svg{width:18px;height:18px;color:var(--primary);flex:none}
+  .svc-chip>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* service tags (read-only, e.g. order detail) */
+  .svc-tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+  .svc-tag{display:inline-flex;align-items:center;gap:5px;background:var(--primary-light);color:var(--primary-dark);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600}
+  .svc-tag svg{width:13px;height:13px}
 
   /* ===== FAB + bottom nav (notched) ===== */
   .fab{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;border:4px solid var(--bg);cursor:pointer;z-index:31;display:grid;place-items:center;box-shadow:0 6px 16px rgba(108,74,182,.45);transition:transform .15s}
@@ -505,7 +590,7 @@
   <div class="appbar" id="appbar">
     <div class="studio-logo" id="studioLogo">S</div>
     <div class="biz">
-      <span class="name" id="bizName">ShutterBook</span>
+      <span class="name" id="bizName">PVG App</span>
       <span class="sub">Studio Manager</span>
     </div>
     <div class="appbar-actions">
@@ -515,9 +600,6 @@
       </button>
       <button class="ab-btn" title="Settings" onclick="go('settings')">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-      </button>
-      <button class="ab-btn" title="Profile" onclick="go('profile')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
       </button>
     </div>
   </div>
@@ -533,25 +615,26 @@
       <div class="cal-title" id="calTitle"></div>
       <button class="cal-nav" onclick="calMove(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
     </div>
-    <div class="cal-wrap">
+    <div class="cal-wrap" id="calWrap">
       <div class="cal-grid" id="calDow"></div>
       <div class="cal-grid" id="calGrid" style="margin-top:2px"></div>
     </div>
     <div class="cal-divider"></div>
     <div class="cal-dayhead">
       <div class="d" id="calSelHead"></div>
-      <button class="linkbtn" onclick="bookForSelected()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Book</button>
+      <div style="display:flex;align-items:center;gap:2px">
+        <button class="cal-nav" title="Memo marker" onclick="openMarkerDialog()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20 2.5 2.5 0 0 0 2-4 2.5 2.5 0 0 1 2-4h1a4 4 0 0 0 4-4 10 10 0 0 0-9-8z"/></svg></button>
+        <button class="linkbtn" onclick="openMonthBookings()">See all<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
     </div>
   </div>
   <div class="list-pad" id="calEvents"></div>
+  <div class="list-pad" id="calRecent" style="padding-top:4px"></div>
 </div>
 
     <!-- Orders -->
     <div class="page" id="page-orders">
-      <div class="screen-pad">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-          <div class="headline-md">Orders</div>
-        </div>
+      <div class="screen-pad" style="padding-top:16px">
         <div class="searchrow">
           <div class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
@@ -560,6 +643,12 @@
           <button class="filter-btn" id="orderFilterBtn" onclick="openOrderFilters()">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
           </button>
+        </div>
+        <div class="range-chips" id="orderRangeChips">
+          <button class="rchip" data-range="today" onclick="setOrderRange('today')">Today</button>
+          <button class="rchip" data-range="month" onclick="setOrderRange('month')">This Month</button>
+          <button class="rchip" data-range="3m" onclick="setOrderRange('3m')">3 Months</button>
+          <button class="rchip active" data-range="all" onclick="setOrderRange('all')">All</button>
         </div>
         <div id="orderClearRow"></div>
       </div>
@@ -609,9 +698,15 @@
 
   <!-- =========== OVERLAY PUSHED PAGES =========== -->
 
-  <!-- Order (customer) detail -->
+  <!-- Customer detail (order tiles only) -->
+  <div class="page ovl" id="page-customerDetail">
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle" id="customerDetailTitle">Customer</div></div>
+    <div class="op-body"><div class="list-pad" style="padding-top:16px" id="customerDetailBody"></div></div>
+  </div>
+
+  <!-- Order detail (single order) -->
   <div class="page ovl" id="page-orderDetail">
-    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Order Details</div></div>
+    <div class="subbar"><button class="back" onclick="orderDetailGoBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Order Details</div><button class="back" style="margin-left:auto" title="Edit booking" onclick="editCurrentOrder()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button></div>
     <div class="op-body"><div class="page-pad" id="orderDetail"></div></div>
   </div>
 
@@ -635,7 +730,7 @@
 
   <!-- Category Configuration -->
   <div class="page ovl" id="page-category">
-    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Category Configuration</div></div>
+    <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Type Configuration</div></div>
     <div class="op-body"><div class="page-pad" style="padding:16px" id="categoryBody"></div></div>
     <button class="fab-ext" onclick="openCategoryEditor()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Add</button>
   </div>
@@ -651,7 +746,7 @@
     <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Privacy Policy</div></div>
     <div class="op-body"><div class="page-pad privacy">
       <div class="headline-sm" style="margin-bottom:16px">Your data stays on your device</div>
-      <p>ShutterBook is an offline-first prototype. All your studio data — customers, bookings, payments and pipeline stages — is stored locally on this device and never leaves it.</p>
+      <p>PVG App is an offline-first prototype. All your studio data — customers, bookings, payments and pipeline stages — is stored locally on this device and never leaves it.</p>
       <p>There is no cloud sync, no account server and no third-party analytics. We do not collect, transmit or sell any personal information.</p>
       <p>Because data is local, uninstalling the app or clearing its storage will permanently remove your records. Cloud backup arrives in the production version.</p>
       <p>Images and documents you attach to bookings are referenced from your device storage and are not uploaded anywhere.</p>
@@ -668,7 +763,7 @@
   <!-- =========== AUTH / SPLASH (cover everything) =========== -->
   <div class="page ovl" id="page-splash">
     <div class="splash-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
-    <div class="splash-t">ShutterBook</div>
+    <div class="splash-t">PVG App</div>
     <div class="splash-s">Photography Studio Manager</div>
   </div>
 
@@ -693,13 +788,15 @@
 
 <script>
 /* =========================================================
-   ShutterBook prototype — mirrors the Flutter data model
+   PVG App prototype — mirrors the Flutter data model
    (lib/models/*), theme (lib/theme/*) and screens (lib/screens/*).
    Vanilla JS, no framework.
    ========================================================= */
 
 /* ---- Icon helper: keeps markup DRY for line icons ---- */
 function svg(inner){return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;}
+/* WhatsApp brand glyph (filled) — for share/contact actions */
+function waSvg(){return `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.71.306 1.263.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.885-9.885 9.885M20.52 3.449C18.24 1.245 15.24 0 12.045 0 5.463 0 .104 5.359.101 11.892c0 2.096.546 4.142 1.588 5.945L0 24l6.335-1.652a11.882 11.882 0 005.71 1.447h.006c6.585 0 11.946-5.359 11.949-11.893a11.821 11.821 0 00-3.481-8.443"/></svg>`;}
 const IC={
   back:'<path d="M19 12H5M12 19l-7-7 7-7"/>',
   add:'<path d="M12 5v14M5 12h14"/>',
@@ -716,6 +813,9 @@ const IC={
   eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff:'<path d="M17.94 17.94A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5.06-5.94M9.9 4.24A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M1 1l22 22"/>',
   camera:'<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  videocam:'<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+  drone:'<circle cx="12" cy="12" r="2.5"/><path d="M9.7 9.7L6.5 6.5M14.3 9.7l3.2-3.2M9.7 14.3l-3.2 3.2M14.3 14.3l3.2 3.2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>',
+  led:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="7.5" cy="8.5" r="1"/><circle cx="12" cy="8.5" r="1"/><circle cx="16.5" cy="8.5" r="1"/><circle cx="7.5" cy="12.5" r="1"/><circle cx="12" cy="12.5" r="1"/><circle cx="16.5" cy="12.5" r="1"/>',
   today:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   history:'<path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/><path d="M12 7v5l4 2"/>',
   premium:'<path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4L12 17l-6.3 4.4L8 14 2 9.4h7.6z"/>',
@@ -748,12 +848,10 @@ const IC={
 /* ---- Pipeline stages + colours (lib/utils/pipeline_status.dart) ---- */
 const STAGES=[
   {key:'booked',    label:'Booked',     color:'#4285D4'}, // info
-  {key:'shootDone', label:'Shoot Done', color:'#6C4AB6'}, // primary
-  {key:'editing',   label:'Editing',    color:'#E5A928'}, // warning
   {key:'ready',     label:'Ready',      color:'#9C5FC9'},
   {key:'delivered', label:'Delivered',  color:'#2EAF62'}, // success
 ];
-const stageOf=k=>STAGES.find(s=>s.key===k);
+const stageOf=k=>STAGES.find(s=>s.key===k)||STAGES[0];
 const nextStage=k=>{const i=STAGES.findIndex(s=>s.key===k);return i<STAGES.length-1?STAGES[i+1]:null;};
 
 /* ---- Configurable categories (lib/theme/app_colors.dart) ---- */
@@ -766,6 +864,14 @@ const ORDER_SLOT_COLORS=['#6C4AB6','#8FD9A8','#F3A6A6','#8FC1F0','#C9A27A','#C9C
 const slotColor=i=>ORDER_SLOT_COLORS[i%ORDER_SLOT_COLORS.length];
 const catColor=c=>CATEGORIES[c]||CATEGORIES['Other'];
 const PALETTE=['#6C4AB6','#4B2E83','#4285D4','#2EAF62','#E5A928','#D64545','#9C5FC9','#E0879C','#3B7EA6','#7A7466'];
+/* Per-event services (multi-select with icons), separate from category */
+const SERVICES=[
+  {key:'Videography',icon:IC.videocam},
+  {key:'Photography',icon:IC.camera},
+  {key:'Drone',icon:IC.drone},
+  {key:'LED Screen',icon:IC.led},
+];
+const svcIcon=k=>{const s=SERVICES.find(x=>x.key===k);return s?s.icon:'';};
 
 /* ---- Seed data ---- */
 const D=o=>{const d=new Date();d.setDate(d.getDate()+o);d.setHours(10,0,0,0);return d;};
@@ -777,17 +883,19 @@ let customers=[
   {id:'c5',name:'Sana & Imran',phone:'+91 97411 20988'},
 ];
 let orders=[
-  {id:'o1',orderCode:'PVG20260001',customerId:'c1',eventTypes:['Wedding','Reception'],eventDate:D(0),venue:'Taj West End, Bengaluru',totalAmount:145000,advanceAmount:50000,status:'editing',notes:'Two-day shoot, drone add-on',documents:['Contract-2024-01']},
-  {id:'o2',orderCode:'PVG20260002',customerId:'c2',eventTypes:['Maternity'],eventDate:D(0),venue:'Cubbon Park',totalAmount:22000,advanceAmount:22000,status:'ready',notes:'Golden hour session',documents:[]},
-  {id:'o3',orderCode:'PVG20260003',customerId:'c3',eventTypes:['Birthday'],eventDate:D(3),venue:'Home — Indiranagar',totalAmount:18000,advanceAmount:5000,status:'booked',notes:'Kid turning 5',documents:[]},
-  {id:'o4',orderCode:'PVG20260004',customerId:'c4',eventTypes:['Corporate'],eventDate:D(6),venue:'WeWork Prestige',totalAmount:60000,advanceAmount:30000,status:'booked',notes:'Team headshots + event',documents:[]},
-  {id:'o5',orderCode:'PVG20260005',customerId:'c5',eventTypes:['Engagement'],eventDate:D(-4),venue:'Leela Palace',totalAmount:38000,advanceAmount:38000,status:'delivered',notes:'',documents:[]},
-  {id:'o6',orderCode:'PVG20260006',customerId:'c1',eventTypes:['Pre-Wedding'],eventDate:D(-2),venue:'Nandi Hills',totalAmount:30000,advanceAmount:15000,status:'shootDone',notes:'Sunrise slot',documents:[]},
+  {id:'o1',orderCode:'PVG20260001',customerId:'c1',eventTypes:['Wedding','Reception'],eventDate:D(0),bookingDate:D(-20),venue:'Taj West End, Bengaluru',events:[{date:D(0),types:['Wedding'],services:['Videography','Photography','Drone'],venue:'Taj West End, Bengaluru'},{date:D(1),types:['Reception'],services:['Videography','Photography','LED Screen'],venue:'Taj West End, Bengaluru'}],services:['Videography','Photography','Drone','LED Screen'],totalAmount:145000,advanceAmount:50000,status:'ready',notes:'Two-day shoot, drone add-on',documents:['Contract-2024-01']},
+  {id:'o2',orderCode:'PVG20260002',customerId:'c2',eventTypes:['Maternity'],eventDate:D(0),bookingDate:D(-15),venue:'Cubbon Park',totalAmount:22000,advanceAmount:22000,status:'ready',notes:'Golden hour session',documents:[]},
+  {id:'o3',orderCode:'PVG20260003',customerId:'c3',eventTypes:['Birthday'],eventDate:D(3),bookingDate:D(-10),venue:'Home — Indiranagar',totalAmount:18000,advanceAmount:5000,status:'booked',notes:'Kid turning 5',documents:[]},
+  {id:'o4',orderCode:'PVG20260004',customerId:'c4',eventTypes:['Corporate'],eventDate:D(6),bookingDate:D(-8),venue:'WeWork Prestige',totalAmount:60000,advanceAmount:30000,status:'booked',notes:'Team headshots + event',documents:[]},
+  {id:'o5',orderCode:'PVG20260005',customerId:'c5',eventTypes:['Engagement'],eventDate:D(-4),bookingDate:D(-30),venue:'Leela Palace',totalAmount:38000,advanceAmount:38000,status:'delivered',notes:'',documents:[]},
+  {id:'o6',orderCode:'PVG20260006',customerId:'c1',eventTypes:['Pre-Wedding'],eventDate:D(-2),bookingDate:D(-25),venue:'Nandi Hills',totalAmount:30000,advanceAmount:15000,status:'booked',notes:'Sunrise slot',documents:[]},
+  {id:'o7',orderCode:'PVG20260007',customerId:'c3',eventTypes:['Birthday'],eventDate:D(-94),bookingDate:D(-120),venue:'Home — Jayanagar',totalAmount:24000,advanceAmount:10000,status:'delivered',notes:'Balance pending',documents:[]},
+  {id:'o8',orderCode:'PVG20260008',customerId:'c4',eventTypes:['Corporate'],eventDate:D(-183),bookingDate:D(-210),venue:'Prestige Tech Park',totalAmount:55000,advanceAmount:20000,status:'delivered',notes:'Awaiting final payment',documents:[]},
 ];
 let orderSeq=orders.length;
 const nextOrderCode=()=>{orderSeq++;return 'PVG'+new Date().getFullYear()+String(orderSeq).padStart(4,'0');};
 let payments=[]; // payments beyond the advance
-let studio={businessName:'ShutterBook',owner:'Studio Owner',email:'studio@shutterbook.app',phone:'+91 90000 00000',address:''};
+let studio={businessName:'PVG App',owner:'Studio Owner',email:'studio@pvg-app.app',phone:'+91 90000 00000',address:''};
 
 /* ---- Formatters (Fmt) ---- */
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
@@ -832,108 +940,77 @@ document.getElementById('content').addEventListener('scroll',e=>{
 });
 
 /* ============ DASHBOARD ============ */
-function startOfWeek(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return new Date(x.setDate(x.getDate()-((x.getDay()+6)%7)));}
+let dashMonth=new Date().getMonth();   // month filter (current year)
+function setDashMonth(v){dashMonth=parseInt(v,10);renderDashboard();}
 function renderDashboard(){
-  const now=new Date();
-  const todays=orders.filter(o=>sameDay(o.eventDate,now));
-  const ws=startOfWeek(now),we=new Date(ws);we.setDate(we.getDate()+7);
-  const weekShoots=orders.filter(o=>o.eventDate>=ws&&o.eventDate<we).length;
-  const pending=orders.filter(o=>o.totalAmount-paidFor(o)>0);
-  const pendingTotal=pending.reduce((s,o)=>s+(o.totalAmount-paidFor(o)),0);
-  const inMonth=(d,off)=>{const t=new Date(now.getFullYear(),now.getMonth()+off,1);return d.getMonth()===t.getMonth()&&d.getFullYear()===t.getFullYear();};
-  const monthRev=off=>orders.filter(o=>inMonth(o.eventDate,off)).reduce((s,o)=>s+o.advanceAmount,0)+payments.filter(p=>inMonth(p.date,off)).reduce((s,p)=>s+p.amount,0);
-  const monthB=orders.filter(o=>inMonth(o.eventDate,0));
+  const now=new Date();const y=now.getFullYear(),m=dashMonth;
+  const today0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const inThisMonth=d=>d.getMonth()===m&&d.getFullYear()===y;
 
-  /* revenue trend: last 6 months */
-  const revSeries=[],revLabels=[];
-  for(let k=5;k>=0;k--){revSeries.push(monthRev(-k));revLabels.push(MON[new Date(now.getFullYear(),now.getMonth()-k,1).getMonth()]);}
-  const revenue=revSeries[5],prevRev=revSeries[4];
-  const revDelta=prevRev>0?Math.round((revenue-prevRev)/prevRev*100):(revenue>0?100:0);
-  const bookDelta=(()=>{const p=orders.filter(o=>inMonth(o.eventDate,-1)).length;return p>0?Math.round((monthB.length-p)/p*100):(monthB.length>0?100:0);})();
-
-  /* collections */
-  const booked=orders.reduce((s,o)=>s+o.totalAmount,0);
+  /* overall totals */
   const collected=orders.reduce((s,o)=>s+paidFor(o),0);
-  const outstanding=booked-collected;
-  const collectPct=booked>0?Math.round(collected/booked*100):0;
+  const outstanding=orders.reduce((s,o)=>s+(o.totalAmount-paidFor(o)),0);
 
-  /* pipeline by stage */
-  const stageSeg=STAGES.map(s=>({label:s.label,color:s.color,value:orders.filter(o=>o.status===s.key).length})).filter(s=>s.value>0);
+  /* this month's bookings, split by state */
+  const monthB=orders.filter(o=>inThisMonth(o.eventDate));
+  const mCompleted=monthB.filter(o=>o.status==='delivered').length;
+  const mUpcoming=monthB.filter(o=>o.status!=='delivered'&&o.eventDate>=today0).length;
+  const mProgress=monthB.filter(o=>o.status!=='delivered'&&o.eventDate<today0).length;
 
-  /* bookings by category */
-  const catCounts=Object.keys(CATEGORIES).map(c=>({label:c,color:catColor(c),value:orders.filter(o=>o.eventTypes.includes(c)).length})).filter(c=>c.value>0).sort((a,b)=>b.value-a.value);
+  /* this month's payments */
+  const monthReceived=monthB.reduce((s,o)=>s+paidFor(o),0);
+  const monthBalance=monthB.reduce((s,o)=>s+(o.totalAmount-paidFor(o)),0);
 
-  /* upcoming shoots */
-  const upcoming=orders.filter(o=>o.eventDate>=new Date(now.getFullYear(),now.getMonth(),now.getDate())).sort((a,b)=>a.eventDate-b.eventDate).slice(0,4);
+  /* recent orders */
+  const recent=[...orders].sort((a,b)=>b.eventDate-a.eventDate).slice(0,5);
+
+  /* chart helpers */
+  const monthTotal=monthReceived+monthBalance;
+  const recvPct=monthTotal>0?Math.round(monthReceived/monthTotal*100):0;
+  const maxBar=Math.max(mUpcoming,mProgress,mCompleted,1);
+  const barPct=v=>Math.round(v/maxBar*100);
 
   document.getElementById('dashboard').innerHTML=`
-    <div class="highlight" onclick="go('orders')">
-      <div class="circ">${svg(IC.today)}</div>
-      <div style="flex:1;min-width:0">
-        <div class="h-label">Today's Orders</div>
-        <div class="h-value">${todays.length}</div>
-        <div class="h-sup">${todays.length===1?'1 booking scheduled today':todays.length+' bookings scheduled today'}</div>
-      </div>
-      <svg class="chev" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-    </div>
-    <div class="stat-grid">
-      ${statCard('#4285D4',"This Week's Shoots",weekShoots,IC.camera,"go('orders')")}
-      ${statCard('#E5A928','Pending Payments',pending.length+' · '+moneyK(pendingTotal),IC.rupee,"go('orders')")}
-      ${statCard('#2EAF62',"This Month's Bookings",monthB.length,IC.checkCircle,"go('orders')",bookDelta)}
-      ${statCard('#6C4AB6',"This Month's Revenue",moneyK(revenue),'<path d="M23 6l-9.5 9.5-5-5L1 18"/><path d="M17 6h6v6"/>',"go('dashboard')",revDelta)}
-    </div>
-
-    <div class="dash-card grad">
-      <div class="dc-head">
-        <div><div class="dc-title">Revenue Trend</div><div class="dc-sub">Last 6 months</div></div>
-        <div class="dc-pill">${MONFULL[now.getMonth()].slice(0,3)} ${now.getFullYear()}</div>
-      </div>
-      <div class="trend-figs">
-        <span class="trend-big">${moneyK(revenue)}</span>
-        <span class="trend-delta">${svg(revDelta>=0?IC.trendUp:IC.trendDown)}${revDelta>=0?'+':''}${revDelta}%</span>
-      </div>
-      ${areaChart(revSeries)}
-      <div class="trend-xlabels">${revLabels.map(l=>`<span>${l}</span>`).join('')}</div>
-    </div>
-
     <div class="two-col">
-      <div class="dash-card">
-        <div class="dc-head"><div class="dc-title">Pipeline</div></div>
-        <div class="donut-wrap">
-          ${donutChart(stageSeg,124,18,String(orders.length),'orders')}
-          <div class="donut-legend">${stageSeg.map(s=>`<div class="lg-row"><span class="lg-dot" style="background:${s.color}"></span><span class="lg-name">${esc(s.label)}</span><span class="lg-val">${s.value}</span></div>`).join('')||'<div class="dc-sub">No orders yet</div>'}</div>
-        </div>
+      <div class="dash-card"><div class="dc-sub">Total Earning</div><div class="metric-big" style="color:#2EAF62">${money(collected)}</div></div>
+      <div class="dash-card"><div class="dc-sub">Total Pending</div><div class="metric-big" style="color:#E5A928">${money(outstanding)}</div></div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin:16px 0 4px">
+      <div class="section-title" style="margin:0">Monthly overview</div>
+      <select class="dash-month" onchange="setDashMonth(this.value)">
+        ${MONFULL.map((mn,idx)=>`<option value="${idx}" ${idx===m?'selected':''}>${mn}</option>`).join('')}
+      </select>
+    </div>
+
+    <div class="dash-card">
+      <div class="dc-head"><div class="dc-title">Bookings</div><div class="dc-sub">${MONFULL[m]} ${y} · ${monthB.length} total</div></div>
+      <div class="mini-grid" style="margin-bottom:16px">
+        <div class="mini"><div class="mini-v" style="color:#6C4AB6">${monthB.length}</div><div class="mini-l">Total Bookings</div></div>
+        <div class="mini"><div class="mini-v" style="color:#4285D4">${mUpcoming}</div><div class="mini-l">Upcoming</div></div>
+        <div class="mini"><div class="mini-v" style="color:#E5A928">${mProgress}</div><div class="mini-l">In Progress</div></div>
+        <div class="mini"><div class="mini-v" style="color:#2EAF62">${mCompleted}</div><div class="mini-l">Completed</div></div>
       </div>
-      <div class="dash-card">
-        <div class="dc-head"><div class="dc-title">Collections</div></div>
-        <div class="donut-wrap">
-          ${donutChart([{label:'Collected',color:'#2EAF62',value:collected},{label:'Outstanding',color:'#E5A928',value:outstanding}],124,18,collectPct+'%','collected')}
-          <div class="donut-legend">
-            <div class="lg-row"><span class="lg-dot" style="background:#2EAF62"></span><span class="lg-name">Collected</span><span class="lg-val">${moneyK(collected)}</span></div>
-            <div class="lg-row"><span class="lg-dot" style="background:#E5A928"></span><span class="lg-name">Outstanding</span><span class="lg-val">${moneyK(outstanding)}</span></div>
-          </div>
+      <div class="bar-row"><span class="bar-label">Upcoming</span><div class="bar-track"><div class="bar-fill" style="width:${barPct(mUpcoming)}%;background:#4285D4"></div></div><span class="bar-val">${mUpcoming}</span></div>
+      <div class="bar-row"><span class="bar-label">In Progress</span><div class="bar-track"><div class="bar-fill" style="width:${barPct(mProgress)}%;background:#E5A928"></div></div><span class="bar-val">${mProgress}</span></div>
+      <div class="bar-row"><span class="bar-label">Completed</span><div class="bar-track"><div class="bar-fill" style="width:${barPct(mCompleted)}%;background:#2EAF62"></div></div><span class="bar-val">${mCompleted}</span></div>
+    </div>
+
+    <div class="dash-card">
+      <div class="dc-head"><div class="dc-title">Payments</div><div class="dc-sub">${MONFULL[m]} ${y}</div></div>
+      <div class="donut-wrap">
+        ${donutChart([{label:'Received',color:'#2EAF62',value:monthReceived},{label:'Balance',color:'#E5A928',value:monthBalance}],140,20,recvPct+'%','received')}
+        <div class="donut-legend">
+          <div class="lg-row"><span class="lg-dot" style="background:#2EAF62"></span><span class="lg-name">Amount Received</span><span class="lg-val">${money(monthReceived)}</span></div>
+          <div class="lg-row"><span class="lg-dot" style="background:#E5A928"></span><span class="lg-name">Balance</span><span class="lg-val">${money(monthBalance)}</span></div>
         </div>
       </div>
     </div>
 
-    <div class="dash-card">
-      <div class="dc-head"><div class="dc-title">Bookings by Category</div><div class="dc-sub">${orders.length} total</div></div>
-      ${catCounts.length?catCounts.map(c=>`<div class="bar-row">
-        <span class="bar-label">${esc(c.label)}</span>
-        <div class="bar-track"><div class="bar-fill" style="width:${Math.round(c.value/catCounts[0].value*100)}%;background:${c.color}"></div></div>
-        <span class="bar-val">${c.value}</span>
-      </div>`).join(''):'<div class="dc-sub">No bookings yet</div>'}
-    </div>
-
-    <div class="dash-card">
-      <div class="dc-head"><div class="dc-title">Upcoming Shoots</div><a class="dc-pill" onclick="go('calendar')" style="cursor:pointer">Calendar</a></div>
-      ${upcoming.length?upcoming.map(o=>{const c=cust(o.customerId);return `<div class="up-row" onclick="openOrder('${o.id}')" style="cursor:pointer">
-        <div class="up-date"><div class="d">${o.eventDate.getDate()}</div><div class="m">${MON[o.eventDate.getMonth()]}</div></div>
-        <div class="up-info"><div class="up-name">${esc(c.name)}</div><div class="up-meta">${o.eventTypes.join(', ')}${o.venue?' · '+esc(o.venue):''}</div></div>
-        <div class="lg-dot" style="background:${stageOf(o.status).color};width:10px;height:10px"></div>
-      </div>`;}).join(''):'<div class="dc-sub">No upcoming shoots</div>'}
-    </div>`;
-  document.getElementById('notifCount').textContent=pending.length;
+    <div class="section-title" style="margin:20px 0 8px">Recent orders</div>
+    ${recent.length?recent.map(orderCard).join(''):emptyState('receipt','No orders yet','Create your first booking using the + button.')}
+  `;
+  updateNotifCount();
 }
 function statCard(color,label,value,inner,onclick,delta){
   const trend=(delta===undefined||delta===null)?'':`<span class="s-trend" style="color:${delta>=0?'#2EAF62':'#D64545'}">${svg(delta>=0?IC.trendUp:IC.trendDown)}${delta>=0?'+':''}${delta}%</span>`;
@@ -981,31 +1058,65 @@ function areaChart(points){
 }
 
 /* ============ ORDERS ============ */
-let orderFilters={category:null,status:null,payment:'all'};
+let orderFilters={category:null,status:null,payment:'all',range:'all'};
+/* Event rows for an order — one line per date. Orders created with the
+   multi-date picker carry an events[] array; older/single ones fall back
+   to eventDate + eventTypes. */
+function eventLines(o){
+  if(Array.isArray(o.events)&&o.events.length)
+    return o.events.map(e=>({date:e.date,label:(e.types||[]).join(', '),services:e.services||[]}));
+  return [{date:o.eventDate,label:(o.eventTypes||[]).join(', '),services:o.services||[]}];
+}
 function orderCard(o){
-  const c=cust(o.customerId);const bal=o.totalAmount-paidFor(o);
-  return `<div class="order" onclick="openOrder('${o.id}')">
-    <div class="left">
-      <div class="cust-name">${esc(c.name)}</div>
-      <div class="cust-phone">${o.orderCode}</div>
-      ${c.phone?`<div class="cust-phone">${esc(c.phone)}</div>`:''}
-      <div class="badges">${o.eventTypes.map(t=>badge(t,catColor(t))).join('')}</div>
-      ${o.venue?`<div class="venue">${svg(IC.place)}<span>${esc(o.venue)}</span></div>`:''}
+  const c=cust(o.customerId);const paid=paidFor(o);const bal=o.totalAmount-paid;
+  const st=stageOf(o.status);const done=o.status==='delivered';
+  const ribbon=done?'Completed':st.label;
+  const lines=eventLines(o);
+  return `<div class="order-card" onclick="openOrder('${o.id}')">
+    <div class="oc-top">
+      <div class="oc-l">
+        <div class="oc-name">${esc(c.name)}</div>
+        ${c.phone?`<div class="oc-sub">${esc(c.phone)}</div>`:''}
+      </div>
+      <div class="oc-r">
+        ${o.bookingDate?`<div class="oc-date"><span class="oc-k">Booked</span> ${dMonY(o.bookingDate)}</div>`:''}
+      </div>
     </div>
-    <div class="right">
-      <div class="date">${dMonY(o.eventDate)}</div>
-      <div class="amt-line"><span class="k">Amount</span><span class="v" style="color:var(--primary)">${money(o.totalAmount)}</span></div>
-      <div class="amt-line" style="margin-top:2px"><span class="k">Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
-      ${bal>0
-        ?`<button class="btn-pay" onclick="event.stopPropagation();openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
-        :`<div style="margin-top:10px">${badge('Fully Paid','#2EAF62')}</div>`}
+    <div class="oc-div"></div>
+    <div class="oc-bottom">
+      <div class="oc-l"><div class="oc-events">${lines.map(l=>`<div class="oc-ev"><span class="oc-ev-date">${dMonY(l.date)}</span><span class="oc-ev-type">${esc(l.label||'Booking')}</span></div>`).join('')}</div></div>
+      <div class="oc-r">
+        <div class="amt-line"><span class="k">Total</span><span class="v" style="color:var(--primary)">${money(o.totalAmount)}</span></div>
+        <div class="amt-line" style="margin-top:2px"><span class="k">Pending</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+        ${bal>0
+          ?`<button class="btn-pay" onclick="event.stopPropagation();openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
+          :`<div style="margin-top:8px">${badge('Fully Paid','#2EAF62')}</div>`}
+      </div>
     </div>
+    <div class="oc-ribbon" style="background:${st.color}">${done?svg(IC.check):''}${esc(ribbon)}</div>
   </div>`;
+}
+function orderInRange(o){
+  const d=o.eventDate,n=new Date();
+  if(orderFilters.range==='today')return sameDay(d,n);
+  if(orderFilters.range==='month')return d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth();
+  if(orderFilters.range==='3m'){
+    const start=new Date(n.getFullYear(),n.getMonth()-1,1);
+    const end=new Date(n.getFullYear(),n.getMonth()+2,0,23,59,59);
+    return d>=start&&d<=end;
+  }
+  return true;
+}
+function setOrderRange(r){
+  orderFilters.range=r;
+  document.querySelectorAll('#orderRangeChips .rchip').forEach(b=>b.classList.toggle('active',b.dataset.range===r));
+  renderOrders();
 }
 function renderOrders(){
   const q=(document.getElementById('orderSearch').value||'').trim().toLowerCase();
   let list=orders.filter(o=>{
     const c=cust(o.customerId);const bal=o.totalAmount-paidFor(o);
+    if(!orderInRange(o))return false;
     if(orderFilters.category&&!o.eventTypes.includes(orderFilters.category))return false;
     if(orderFilters.status&&o.status!==orderFilters.status)return false;
     if(orderFilters.payment==='pending'&&bal<=0)return false;
@@ -1022,7 +1133,7 @@ function renderOrders(){
     ?list.map(orderCard).join('')
     :emptyState('receipt',orders.length?'No matching orders':'No orders yet',orders.length?'Try adjusting your search or filters.':'Create your first booking using the + button.');
 }
-function clearOrderFilters(){orderFilters={category:null,status:null,payment:'all'};renderOrders();}
+function clearOrderFilters(){orderFilters={category:null,status:null,payment:'all',range:orderFilters.range};renderOrders();}
 function openOrderFilters(){
   const cats=Object.keys(CATEGORIES);
   openSheet(`
@@ -1048,23 +1159,16 @@ function applyOrderFilters(){
 }
 
 /* ============ ORDER (CUSTOMER) DETAIL PAGE ============ */
-let odExpanded=new Set();
-function openOrder(id){
-  const o=orders.find(x=>x.id===id);if(!o)return;
-  odExpanded=new Set([id]);       // expand the tapped order
-  detailReturn=returnTab;
-  renderOrderDetail(o.customerId);
-  go('orderDetail');
-}
-function openCustomerDetail(cid){odExpanded=new Set();detailReturn=returnTab;renderOrderDetail(cid);go('orderDetail');}
-function renderOrderDetail(cid){
+let odOrderId=null,cdCustId=null,odBack=null;
+/* Customer detail — order tiles only; tapping one opens the order detail. */
+function openCustomerDetail(cid){renderCustomerDetail(cid);go('customerDetail');}
+function renderCustomerDetail(cid){
+  cdCustId=cid;
   const c=cust(cid);
   const co=orders.filter(o=>o.customerId===cid).sort((a,b)=>b.eventDate-a.eventDate);
-  const total=co.reduce((s,o)=>s+o.totalAmount,0);
-  const collected=co.reduce((s,o)=>s+paidFor(o),0);
-  const bal=total-collected;
-  document.getElementById('orderDetail').innerHTML=`
-    <div class="od-hero">
+  document.getElementById('customerDetailTitle').textContent=c.name;
+  document.getElementById('customerDetailBody').innerHTML=`
+    <div class="od-hero" style="margin-bottom:16px">
       <div class="top">
         <div class="av">${esc(initial(c.name))}</div>
         <div style="flex:1;min-width:0">
@@ -1072,63 +1176,131 @@ function renderOrderDetail(cid){
           ${c.phone?`<div class="ph">${svg(IC.phone)}${esc(c.phone)}</div>`:''}
           <div class="oc">${co.length} ${co.length===1?'order':'orders'}</div>
         </div>
-      </div>
-      <div class="tbv">TOTAL BUSINESS VALUE</div>
-      <div class="total">${money(total)}</div>
-      <hr>
-      <div class="od-metrics">
-        <div><div class="m-label">Collected</div><div class="m-value" style="color:#7CF0A8">${money(collected)}</div></div>
-        <div><div class="m-label">Balance</div><div class="m-value" style="color:${bal>0?'#FFC46B':'#7CF0A8'}">${money(bal)}</div></div>
+        <button class="hero-edit" title="Edit customer" onclick="openEditCustomer('${cid}')">${svg(IC.edit)}</button>
       </div>
     </div>
-    <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
-      <span class="title-lg">Orders</span><span class="body-sm">(${co.length})</span>
-    </div>
-    ${co.length?co.map(odTile).join(''):`<div class="body-md" style="color:var(--text-2);text-align:center;padding:16px">No orders for this customer.</div>`}
+    ${co.length?co.map(orderCardBare).join(''):emptyState('receipt','No orders yet','This customer has no bookings yet.')}
   `;
 }
-function odTile(o){
-  const st=stageOf(o.status);const paid=paidFor(o);const bal=o.totalAmount-paid;
-  const expanded=odExpanded.has(o.id);
-  const extra=payments.filter(p=>p.orderId===o.id);
-  const pmts=[];
-  if(o.advanceAmount>0)pmts.push({label:'Advance',date:o.eventDate,amount:o.advanceAmount});
-  extra.forEach(p=>pmts.push({label:p.type==='advance'?'Advance':'Balance',date:p.date,amount:p.amount}));
-  return `<div class="od-tile">
-    <div class="th" onclick="toggleOd('${o.id}')">
-      <div class="r1">
-        <span class="types">${o.orderCode} · ${esc(o.eventTypes.join(', ')||'Booking')}</span>
-                <span class="dt">${dMonY(o.eventDate)}</span>
-        <span class="chev">${svg(expanded?'<path d="M18 15l-6-6-6 6"/>':'<path d="M6 9l6 6 6-6"/>')}</span>
+function openEditCustomer(cid){
+  const c=cust(cid);
+  const pop=document.createElement('div');pop.className='custpop';pop.id='edit-custpop';
+  pop.innerHTML=`<div class="card2">
+    <h3>Edit Customer</h3>
+    <div class="field"><label>Name <span class="req">*</span></label><input id="ec-name" value="${esc(c.name)}"></div>
+    <div class="field"><label>Number</label><input id="ec-phone" inputmode="tel" value="${esc(c.phone||'')}"></div>
+    <div id="ec-err" class="auth-err" style="display:none"></div>
+    <button class="btn-primary" onclick="saveEditCustomer('${cid}')">${svg(IC.check)}Save</button>
+    <button class="btn-ghost" onclick="closeEditCustomer()">Cancel</button>
+  </div>`;
+  document.body.appendChild(pop);
+  const nm=document.getElementById('ec-name');nm.focus();
+}
+function closeEditCustomer(){const p=document.getElementById('edit-custpop');if(p)p.remove();}
+function saveEditCustomer(cid){
+  const name=(document.getElementById('ec-name').value||'').trim();
+  if(!name){const e=document.getElementById('ec-err');e.textContent='Name is required';e.style.display='block';return;}
+  const c=customers.find(x=>x.id===cid);
+  if(c){c.name=name;c.phone=(document.getElementById('ec-phone').value||'').trim();}
+  closeEditCustomer();renderCustomerDetail(cid);refresh();
+  toast('Customer updated');
+}
+/* Order tile without customer info — for the customer's own detail page. */
+function orderCardBare(o){
+  const paid=paidFor(o);const bal=o.totalAmount-paid;
+  const st=stageOf(o.status);const done=o.status==='delivered';
+  const ribbon=done?'Completed':st.label;
+  const lines=eventLines(o);
+  return `<div class="order-card" onclick="openOrder('${o.id}')">
+    <div class="oc-top">
+      <div class="oc-l"><div class="oc-code">${o.orderCode}</div></div>
+      <div class="oc-r">
+        ${o.bookingDate?`<div class="oc-date"><span class="oc-k">Booked</span> ${dMonY(o.bookingDate)}</div>`:''}
       </div>
-      <div class="badges">${badge(st.label,st.color)}${o.eventTypes.map(t=>badge(t,catColor(t))).join('')}</div>
-      <div class="divider" style="margin:14px 0 6px"></div>
-      <div class="amount-row"><span>Amount</span><span class="v">${money(o.totalAmount)}</span></div>
-      <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
     </div>
-    ${expanded?`<div class="od-body">
-      <div class="title-md" style="font-size:14px;font-weight:600;margin-bottom:8px">Payment History</div>
-      ${pmts.length?pmts.map(p=>`<div class="pmt-line">${svg(IC.checkCircle)}<div class="pinfo"><div class="plabel">${p.label}</div><div class="pdate">${dMonY(p.date)}</div></div><div class="pamt">${money(p.amount)}</div></div>`).join('')
-        :`<div class="body-sm">No payments recorded yet.</div>`}
-      <div class="summary-box">
-        <div class="amount-row"><span>Total</span><span class="v">${money(o.totalAmount)}</span></div>
-        <div class="amount-row"><span>Paid</span><span class="v">${money(paid)}</span></div>
-        <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+    <div class="oc-div"></div>
+    <div class="oc-bottom">
+      <div class="oc-l"><div class="oc-events">${lines.map(l=>`<div class="oc-ev"><span class="oc-ev-date">${dMonY(l.date)}</span><span class="oc-ev-type">${esc(l.label||'Booking')}</span></div>`).join('')}</div></div>
+      <div class="oc-r">
+        <div class="amt-line"><span class="k">Total</span><span class="v" style="color:var(--primary)">${money(o.totalAmount)}</span></div>
+        <div class="amt-line" style="margin-top:2px"><span class="k">Pending</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+        ${bal>0
+          ?`<button class="btn-pay" onclick="event.stopPropagation();openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
+          :`<div style="margin-top:8px">${badge('Fully Paid','#2EAF62')}</div>`}
       </div>
-      ${bal>0
-        ?`<button class="btn-full" onclick="openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`
-        :`<div style="text-align:right;margin-top:12px">${badge('Fully Paid','#2EAF62')}</div>`}
-      <div class="od-actions">
-        <button class="btn-outline" onclick="shareInvoice('${o.id}')">${svg(IC.share)}Share Invoice</button>
-        <button class="wa-btn" title="Share on WhatsApp" onclick="shareInvoice('${o.id}',true)">${svg(IC.chat)}</button>
-      </div>
-    </div>`:''}
+    </div>
+    <div class="oc-ribbon" style="background:${st.color}">${done?svg(IC.check):''}${esc(ribbon)}</div>
   </div>`;
 }
-function toggleOd(id){odExpanded.has(id)?odExpanded.delete(id):odExpanded.add(id);
-  const o=orders.find(x=>x.id===id);renderOrderDetail(o.customerId);}
-function shareInvoice(id,wa){const o=orders.find(x=>x.id===id);const c=cust(o.customerId);
-  toast((wa?'Opening WhatsApp — ':'Invoice copied — ')+`${esc(c.name)} · ${money(o.totalAmount)}`);}
+/* Order detail — a single order, split into customer / event / payment. */
+function openOrder(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  odBack=document.getElementById('page-customerDetail').classList.contains('active')
+    ?()=>openCustomerDetail(o.customerId):()=>go(returnTab);
+  renderOrderDetail(id);
+  go('orderDetail');
+}
+function orderDetailGoBack(){(odBack||(()=>go(returnTab)))();}
+function editCurrentOrder(){if(odOrderId)openEditBooking(odOrderId);}
+function renderOrderDetail(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  odOrderId=id;
+  const c=cust(o.customerId);
+  document.getElementById('orderDetail').innerHTML=`
+    <div class="od-hero">
+      <div class="top">
+        <div class="av">${esc(initial(c.name))}</div>
+        <div style="flex:1;min-width:0">
+          <div class="nm">${esc(c.name)}</div>
+          ${c.phone?`<div class="ph">${svg(IC.phone)}${esc(c.phone)}</div>`:''}
+          <div class="oc">${o.orderCode}</div>
+        </div>
+      </div>
+    </div>
+    <div class="od-section">
+      <div class="od-sec-h">${svg(IC.event)}<span>Event Details</span></div>
+      ${odEventBlock(o)}
+    </div>
+    <div class="od-section">
+      <div class="od-sec-h">${svg(IC.rupee)}<span>Payment Details</span></div>
+      ${odPaymentBlock(o)}
+      <div class="od-actions" style="margin-top:14px">
+        <button class="btn-outline" onclick="shareInvoice('${o.id}')">${svg(IC.share)}Share Invoice</button>
+        <button class="wa-btn" title="Share on WhatsApp" onclick="shareInvoice('${o.id}',true)">${waSvg()}</button>
+      </div>
+    </div>
+  `;
+}
+function odEventBlock(o){
+  const st=stageOf(o.status);const lines=eventLines(o);
+  return `<div class="od-item">
+    <div class="od-item-h"><span class="od-item-code">${o.orderCode}</span>${badge(o.status==='delivered'?'Completed':st.label,st.color)}</div>
+    ${lines.map(l=>`<div class="od-kv"><span>${esc(l.label||'Booking')}</span><b>${dMonY(l.date)}</b></div>${l.services&&l.services.length?`<div class="svc-tags">${l.services.map(s=>`<span class="svc-tag">${svg(svcIcon(s))}${esc(s)}</span>`).join('')}</div>`:''}`).join('')}
+    ${o.bookingDate?`<div class="od-kv"><span>Booked on</span><b>${dMonY(o.bookingDate)}</b></div>`:''}
+    ${o.venue?`<div class="dc-venue" style="margin-top:8px">${svg(IC.place)}<span>${esc(o.venue)}</span></div>`:''}
+    ${o.notes?`<div class="body-sm" style="margin-top:6px">${esc(o.notes)}</div>`:''}
+  </div>`;
+}
+function odPaymentBlock(o){
+  const paid=paidFor(o);const bal=o.totalAmount-paid;
+  const extra=payments.filter(p=>p.orderId===o.id);
+  const pmts=[];
+  if(o.advanceAmount>0)pmts.push({label:'Advance',date:o.bookingDate||o.eventDate,amount:o.advanceAmount,method:''});
+  extra.forEach(p=>pmts.push({label:'Payment',date:p.date,amount:p.amount,method:p.method||''}));
+  return `<div class="od-item">
+    <div class="od-item-h"><span class="od-item-code">${o.orderCode}</span>${bal>0?badge('Balance '+money(bal),'#D64545'):badge('Fully Paid','#2EAF62')}</div>
+    ${pmts.length?pmts.map(p=>`<div class="pmt-line">${svg(IC.checkCircle)}<div class="pinfo"><div class="plabel">${p.label}${p.method?` · ${esc(p.method)}`:''}</div><div class="pdate">${dMonY(p.date)}</div></div><div class="pamt">${money(p.amount)}</div></div>`).join('')
+      :`<div class="body-sm">No payments recorded yet.</div>`}
+    <div class="summary-box">
+      <div class="amount-row"><span>Total</span><span class="v">${money(o.totalAmount)}</span></div>
+      <div class="amount-row"><span>Paid</span><span class="v">${money(paid)}</span></div>
+      <div class="amount-row"><span>Balance</span><span class="v" style="color:${bal>0?'var(--danger)':'var(--success)'}">${money(bal)}</span></div>
+    </div>
+    ${bal>0?`<button class="btn-full" onclick="openAddPayment('${o.id}')">${svg(IC.add)}Add Payment</button>`:''}
+  </div>`;
+}
+function shareInvoice(id,wa){const o=orders.find(x=>x.id===id);if(!o)return;const c=cust(o.customerId);
+  toast((wa?'Opening WhatsApp — ':'Invoice shared — ')+`${esc(c.name)} · ${o.orderCode} · ${money(o.totalAmount)}`);}
 
 /* ============ ADD PAYMENT (bottom sheet) ============ */
 function openAddPayment(id){
@@ -1143,16 +1315,18 @@ function openAddPayment(id){
     <div class="field"><label>Amount (₹)</label>
       <div class="field-ico">${svg(IC.rupee)}<input type="number" id="pay-amt" value="${Math.round(bal)}" max="${Math.round(bal)}"></div>
       <div class="hint">Up to ${money(bal)}</div></div>
-    <div class="row2">
-      <div class="field"><label>Date</label>
-        <div class="date-picker">${svg(IC.calendar)}<span id="pay-date-lbl">${dMonY(new Date())}</span><input type="date" id="pay-date" value="${iso(new Date())}" onchange="document.getElementById('pay-date-lbl').textContent=this.value?dMonY(new Date(this.value+'T00:00:00')):''"></div></div>
-      <div class="field"><label>Type</label>
-        <select id="pay-type"><option value="balance">Balance</option><option value="advance">Advance</option></select></div>
-    </div>
+    <div class="field"><label>Date</label>
+      <div class="date-picker">${svg(IC.calendar)}<span id="pay-date-lbl">${dMonY(new Date())}</span><input type="date" id="pay-date" value="${iso(new Date())}" onchange="document.getElementById('pay-date-lbl').textContent=this.value?dMonY(new Date(this.value+'T00:00:00')):''"></div></div>
+    <div class="field"><label>Payment Method</label>
+      <div class="seg" id="pay-method">
+        <button type="button" class="seg-opt on" data-m="Cash" onclick="paySetMethod(this)">Cash</button>
+        <button type="button" class="seg-opt" data-m="UPI" onclick="paySetMethod(this)">UPI</button>
+      </div></div>
     <div id="pay-err" class="auth-err" style="display:none"></div>
     <button class="btn-primary" onclick="savePayment('${o.id}')">${svg(IC.check)}Save Payment</button>
   `);
 }
+function paySetMethod(el){document.querySelectorAll('#pay-method .seg-opt').forEach(b=>b.classList.remove('on'));el.classList.add('on');}
 function savePayment(id){
   const o=orders.find(x=>x.id===id);const bal=o.totalAmount-paidFor(o);
   const err=document.getElementById('pay-err');
@@ -1160,9 +1334,11 @@ function savePayment(id){
   if(amt<=0){err.textContent='Enter a valid amount';err.style.display='block';return;}
   if(amt>bal){err.textContent='Amount exceeds the outstanding balance of '+money(bal);err.style.display='block';return;}
   const dv=document.getElementById('pay-date').value;
-  payments.push({id:'p'+payments.length,orderId:id,amount:amt,date:dv?new Date(dv+'T10:00:00'):new Date(),type:document.getElementById('pay-type').value});
+  const mEl=document.querySelector('#pay-method .seg-opt.on');const method=mEl?mEl.dataset.m:'Cash';
+  payments.push({id:'p'+payments.length,orderId:id,amount:amt,date:dv?new Date(dv+'T10:00:00'):new Date(),method});
   closeSheet();refresh();
-  if(document.getElementById('page-orderDetail').classList.contains('active'))renderOrderDetail(o.customerId);
+  if(document.getElementById('page-orderDetail').classList.contains('active'))renderOrderDetail(odOrderId);
+  if(document.getElementById('page-customerDetail').classList.contains('active'))renderCustomerDetail(cdCustId);
   toast('Payment of '+money(amt)+' recorded');
 }
 
@@ -1188,9 +1364,8 @@ function customerCard(c){
       </div>
       <div class="cust-actions">
         <button class="icon-btn" title="Call" onclick="event.stopPropagation();callCustomer('${esc(c.phone)}')">${svg(IC.phone)}</button>
-        <button class="wa-btn" title="WhatsApp" onclick="event.stopPropagation();waCustomer('${esc(c.phone)}')">${svg(IC.chat)}</button>
+        <button class="wa-btn" title="WhatsApp" onclick="event.stopPropagation();waCustomer('${esc(c.phone)}')">${waSvg()}</button>
       </div>
-      <span class="expand">${svg('<path d="M9 18l6-6-6-6"/>')}</span>
     </div>
   </div>`;
 }
@@ -1225,25 +1400,42 @@ function payCustomer(id){
 
 /* ============ CALENDAR ============ */
 let calDate=new Date();let calSel=new Date();
+let calMarker='#4B2E83';   // marker colour for booking dates ('outline' = ring)
+const CAL_MARKERS=['outline','#6C4AB6','#D64545','#E5A928','#2EAF62','#4285D4'];
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function openMarkerDialog(){
+  openDialog(`<h3>Memo marker</h3>
+    <div class="marker-list">${CAL_MARKERS.map(mk=>{
+      const sel=mk===calMarker;
+      const sw=mk==='outline'
+        ?`<span class="mk-swatch" style="background:transparent;border:3px solid var(--primary);border-radius:50%"></span>`
+        :`<span class="mk-swatch" style="background:${mk}"></span>`;
+      return `<div class="mk-row ${sel?'sel':''}" onclick="setCalMarker('${mk}')"><span class="mk-radio"></span>${sw}</div>`;
+    }).join('')}</div>
+    <div class="actions"><button onclick="closeSheet()">Cancel</button></div>`);
+}
+function setCalMarker(mk){calMarker=mk;closeSheet();renderCalendar();}
 function renderCalendar(){
   document.getElementById('calDow').innerHTML=DOW.map(d=>`<div class="cal-dow">${d}</div>`).join('');
   const y=calDate.getFullYear(),m=calDate.getMonth();
-  document.getElementById('calTitle').innerHTML=`${String(m+1).padStart(2,'0')} ${MONFULL[m]} <span class="cal-year" onclick="pickYear()">${y}</span>`;
+  document.getElementById('calTitle').innerHTML=`${m+1} ${MONFULL[m]} <span class="cal-year" onclick="pickYear()">${y}</span>`;
   const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),prev=new Date(y,m,0).getDate();
   const today=new Date();let html='';
-  for(let i=first-1;i>=0;i--)html+=`<div class="cal-cell other">${prev-i}</div>`;
+  for(let i=first-1;i>=0;i--)html+=`<div class="cal-cell other"><span class="cal-num">${prev-i}</span></div>`;
   for(let d=1;d<=days;d++){
     const date=new Date(y,m,d);
-    const evs=orders.filter(o=>sameDay(o.eventDate,date));
-    const cls=['cal-cell'];if(sameDay(date,today))cls.push('today');if(calSel&&sameDay(date,calSel))cls.push('selected');
-    const dots=evs.map((o,i)=>`<i style="background:${sameDay(date,today)?'#fff':slotColor(i)}"></i>`).join('');
-    html+=`<div class="${cls.join(' ')}" onclick="calPick(${y},${m},${d})">${d}<div class="cal-dots">${dots}</div></div>`;
+    const hasOrder=orders.some(o=>sameDay(o.eventDate,date));
+    const cls=['cal-cell'];if(sameDay(date,today))cls.push('today');if(calSel&&sameDay(date,calSel))cls.push('selected');if(hasOrder)cls.push('has-order');
+    const mk=hasOrder?(calMarker==='outline'
+      ?'background:transparent;border:2px solid var(--primary);color:var(--text)'
+      :`background:${calMarker};color:#fff`):'';
+    html+=`<div class="${cls.join(' ')}" onclick="calPick(${y},${m},${d})"><span class="cal-num" style="${mk}">${d}</span></div>`;
   }
   const total=first+days,trail=(7-total%7)%7;
-  for(let d=1;d<=trail;d++)html+=`<div class="cal-cell other">${d}</div>`;
+  for(let d=1;d<=trail;d++)html+=`<div class="cal-cell other"><span class="cal-num">${d}</span></div>`;
   document.getElementById('calGrid').innerHTML=html;
   renderCalEvents();
+  renderCalRecent();
 }
 function calMove(dir){calDate=new Date(calDate.getFullYear(),calDate.getMonth()+dir,1);renderCalendar();}
 function calPick(y,m,d){calSel=new Date(y,m,d);renderCalendar();}
@@ -1262,7 +1454,49 @@ function renderCalEvents(){
   document.getElementById('calSelHead').textContent=calSel?fullDate(calSel):'';
   document.getElementById('calEvents').innerHTML=list.length
   ?list.map((o,i)=>dayCard(o,i)).join('')
-  :emptyState('event','No bookings on this day','Tap "Book" to add one.');
+  :emptyState('event','No bookings on this day','Tap the + button to add one.');
+}
+/* Recent orders — same card as the Orders screen */
+function renderCalRecent(){
+  const recent=[...orders].sort((a,b)=>b.eventDate-a.eventDate).slice(0,5);
+  document.getElementById('calRecent').innerHTML=
+    `<div class="section-title" style="margin-bottom:8px">Recent orders</div>`+
+    (recent.length?recent.map(orderCard).join('')
+      :emptyState('receipt','No orders yet','Create your first booking using the + button.'));
+}
+/* See all — every booking in the visible month */
+function openMonthBookings(){
+  const y=calDate.getFullYear(),m=calDate.getMonth();
+  const list=orders.filter(o=>o.eventDate.getFullYear()===y&&o.eventDate.getMonth()===m)
+    .sort((a,b)=>a.eventDate-b.eventDate);
+  const body=list.length?list.map(calMonthCard).join('')
+    :emptyState('event','No bookings this month',`Bookings for ${MONFULL[m]} ${y} will appear here.`);
+  openSheet(`<div class="sheet-h">${MONFULL[m]} ${y} · ${list.length} booking${list.length!==1?'s':''}</div>${body}`);
+}
+function calMonthCard(o){
+  const c=cust(o.customerId);const st=stageOf(o.status);
+  return `<div class="day-card" onclick="closeSheet();openOrder('${o.id}')">
+    <div class="stripe" style="background:${st.color}"></div>
+    <div class="dc">
+      <div class="dc-time" style="color:${st.color}">${dMonY(o.eventDate)} · ${timeFmt(o.eventDate)}</div>
+      <div class="dc-types">${esc(o.eventTypes.join(', ')||'Booking')}</div>
+      <div class="dc-cust">${esc(c.name)}</div>
+      ${o.venue?`<div class="dc-venue">${svg(IC.place)}<span>${esc(o.venue)}</span></div>`:''}
+      <div class="dc-badge">${badge(st.label,st.color)}</div>
+    </div>
+  </div>`;
+}
+/* Swipe left/right on the grid to change month (arrows still work) */
+function calSwipeInit(){
+  const el=document.getElementById('calWrap');if(!el)return;
+  let x0=null,y0=null;
+  el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;},{passive:true});
+  el.addEventListener('touchend',e=>{
+    if(x0===null)return;
+    const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))calMove(dx<0?1:-1);
+    x0=y0=null;
+  },{passive:true});
 }
 function dayCard(o,i){
   const c=cust(o.customerId);const st=stageOf(o.status);const accent=slotColor(i);
@@ -1280,35 +1514,57 @@ function dayCard(o,i){
 function bookForSelected(){openNewBooking(calSel?iso(calSel):undefined);}
 
 /* ============ NEW BOOKING (bottom sheet) ============ */
-let nbEvents=[];let nbCustId='';
-function nbNewEvent(dv){return {date:dv||iso(new Date()),types:[],venue:''};}
-function openNewBooking(dateStr){
-  nbCustId='';
-  const dv=dateStr||iso(new Date());
-  nbEvents=[nbNewEvent(dv)];
+let nbEvents=[];let nbCustId='';let nbEditId=null;
+function nbNewEvent(dv){return {date:dv||iso(new Date()),types:[],services:[],venue:''};}
+function openNewBooking(dateStr){nbEditId=null;nbOpenSheet({dv:dateStr});}
+function openEditBooking(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;
+  nbEditId=id;nbOpenSheet({order:o});
+}
+function nbOpenSheet(cfg){
+  const o=cfg.order;
+  if(o){
+    nbCustId=o.customerId;
+    const src=(Array.isArray(o.events)&&o.events.length)?o.events:[{date:o.eventDate,types:o.eventTypes||[],services:o.services||[],venue:o.venue||''}];
+    nbEvents=src.map(e=>({date:iso(new Date(e.date)),types:[...(e.types||[])],services:[...(e.services||[])],venue:e.venue||''}));
+  }else{
+    nbCustId='';
+    nbEvents=[nbNewEvent(cfg.dv||iso(new Date()))];
+  }
+  const c=o?cust(o.customerId):null;
   openSheet(`
-    <div class="sheet-h">New Booking</div>
+    <div class="sheet-h">${o?'Edit Booking':'New Booking'}</div>
     <div class="section-title">Customer</div>
-    <div class="field" style="margin-bottom:0">
-      <div class="combo" id="nb-combo">
-        <input id="nb-cust-search" autocomplete="off" placeholder="Search customer…"
-          oninput="nbCustInput()" onfocus="nbCustFocus()">
-        <div class="combo-list" id="nb-cust-list"></div>
+    <div class="row2" style="align-items:flex-start">
+      <div class="field" style="margin-bottom:0">
+        <label>Name <span class="req">*</span></label>
+        <div class="combo" id="nb-name-combo">
+          <input id="nb-cust-name" autocomplete="off" placeholder="Customer name" value="${c?esc(c.name):''}"
+            oninput="nbNameInput()" onfocus="nbNameInput()">
+          <div class="combo-list" id="nb-name-list"></div>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Number</label>
+        <div class="combo" id="nb-phone-combo">
+          <input id="nb-cust-phone" autocomplete="off" inputmode="tel" placeholder="Mobile number" value="${c?esc(c.phone||''):''}"
+            oninput="nbPhoneInput()" onfocus="nbPhoneInput()">
+          <div class="combo-list" id="nb-phone-list"></div>
+        </div>
       </div>
     </div>
     <div class="section-title" style="margin-top:16px">Events</div>
     <div id="nb-events"></div>
     <button class="ev-add" onclick="nbAddEvent()">${svg(IC.add)}Add another event</button>
     <div class="row2" style="margin-top:6px">
-      <div class="field"><label>Total Amount (₹)</label><input type="number" id="nb-total" placeholder="0"></div>
-      <div class="field"><label>Advance Amount (₹)</label><input type="number" id="nb-adv" placeholder="0"></div>
+      <div class="field"><label>Total Amount (₹)</label><input type="number" id="nb-total" placeholder="0" value="${o?o.totalAmount:''}"></div>
+      <div class="field"><label>Advance Amount (₹)</label><input type="number" id="nb-adv" placeholder="0" value="${o?o.advanceAmount:''}"></div>
     </div>
-    <div class="field"><label>Notes</label><textarea id="nb-notes" placeholder="Anything to remember…"></textarea></div>
+    <div class="field"><label>Notes</label><textarea id="nb-notes" placeholder="Anything to remember…">${o?esc(o.notes||''):''}</textarea></div>
     <div id="nb-err" class="auth-err" style="display:none"></div>
-    <button class="btn-primary" style="margin-top:20px" onclick="saveBooking()">${svg(IC.check)}Save Booking</button>
+    <button class="btn-primary" style="margin-top:20px" onclick="saveBooking()">${svg(IC.check)}${o?'Update Booking':'Save Booking'}</button>
     <button class="btn-ghost" onclick="closeSheet()">Cancel</button>
   `);
-  nbRenderCustList('');
   nbRenderEvents();
 }
 /* --- events: one-to-many (date + type inline; location in detail popup) --- */
@@ -1317,24 +1573,39 @@ function nbRenderEvents(){
 }
 function nbEventRow(ev,i){
   const tl=ev.types.length?(esc(ev.types[0])+(ev.types.length>1?` <span class="ev-more">+${ev.types.length-1}</span>`:'')):'Select type';
-  return `<div class="ev-row">
-    <div class="ev-fields">
-      <div class="field" style="margin-bottom:0">
-        <label>Event Date <span class="req">*</span></label>
-        <input type="date" class="ev-date" value="${ev.date}" onchange="nbSetEvDate(${i},this.value)">
-      </div>
-      <div class="field" style="margin-bottom:0">
-        <label>Event Type <span class="req">*</span></label>
-        <div class="ev-select" id="ev-sel-${i}">
-          <div class="ev-box ${ev.types.length?'':'ph'}" onclick="nbToggleTypeMenu(${i})">
-            <span class="txt">${tl}</span>${svg(IC.chevDown)}</div>
-          <div class="ev-menu">${nbTypeMenu(i)}</div>
+  const svc=ev.services||[];
+  return `<div class="ev-row" style="flex-direction:column;align-items:stretch;gap:12px">
+    <div style="display:flex;align-items:flex-start;gap:8px">
+      <div class="ev-fields">
+        <div class="field" style="margin-bottom:0">
+          <label>Event Date <span class="req">*</span></label>
+          <input type="date" class="ev-date" value="${ev.date}" onchange="nbSetEvDate(${i},this.value)">
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Event Category <span class="req">*</span></label>
+          <div class="ev-select" id="ev-sel-${i}">
+            <div class="ev-box ${ev.types.length?'':'ph'}" onclick="nbToggleTypeMenu(${i})">
+              <span class="txt">${tl}</span>${svg(IC.chevDown)}</div>
+            <div class="ev-menu">${nbTypeMenu(i)}</div>
+          </div>
         </div>
       </div>
+      <button class="ev-detail" onclick="nbOpenEventDetail(${i})" title="Edit details">${svg(IC.eye)}</button>
+      ${nbEvents.length>1?`<button class="ev-del" onclick="nbRemoveEvent(${i})" title="Remove event">${svg(IC.close)}</button>`:''}
     </div>
-    <button class="ev-detail" onclick="nbOpenEventDetail(${i})" title="Edit details">${svg(IC.eye)}</button>
-    ${nbEvents.length>1?`<button class="ev-del" onclick="nbRemoveEvent(${i})" title="Remove event">${svg(IC.close)}</button>`:''}
+    <div>
+      <div class="ev-svc-label">Services</div>
+      <div class="svc-select">
+        ${SERVICES.map(s=>`<button type="button" class="svc-chip ${svc.includes(s.key)?'on':''}" onclick="nbToggleService(${i},'${s.key}')">
+          <span class="svc-ck">${svg(IC.check)}</span>${svg(s.icon)}<span>${esc(s.key)}</span></button>`).join('')}
+      </div>
+    </div>
   </div>`;
+}
+function nbToggleService(i,key){
+  const arr=nbEvents[i].services||(nbEvents[i].services=[]);
+  const k=arr.indexOf(key);if(k>=0)arr.splice(k,1);else arr.push(key);
+  nbRenderEvents();
 }
 function nbTypeMenu(i){
   const ev=nbEvents[i];
@@ -1390,64 +1661,77 @@ function nbSaveEventDetail(i){
   nbCloseEventDetail();nbRenderEvents();
 }
 function nbCloseEventDetail(){const p=document.getElementById('nb-evpop');if(p)p.remove();}
-/* --- searchable customer combobox --- */
-function nbCustFocus(){document.getElementById('nb-combo').classList.add('open');nbRenderCustList(document.getElementById('nb-cust-search').value);}
-function nbCustInput(){nbCustId='';document.getElementById('nb-combo').classList.add('open');nbRenderCustList(document.getElementById('nb-cust-search').value);}
-function nbRenderCustList(q){
-  const query=(q||'').trim();const ql=query.toLowerCase();
-  const matches=customers.filter(c=>c.name.toLowerCase().includes(ql)||(c.phone||'').toLowerCase().includes(ql));
-  let html=matches.map(c=>`<div class="combo-opt" onclick="nbPickCust('${c.id}')"><span class="co-nm">${esc(c.name)}</span><span class="co-ph">${esc(c.phone||'')}</span></div>`).join('');
-  const exact=customers.some(c=>c.name.toLowerCase()===ql);
-  if(!matches.length&&!query)html+='<div class="combo-empty">Start typing to search customers</div>';
-  if(query&&!exact)html+=`<div class="combo-opt combo-add" onclick="nbOpenNewCustPop()">${svg(IC.personAdd)}<span>Add “${esc(query)}” as new customer</span></div>`;
-  else if(!query)html+=`<div class="combo-opt combo-add" onclick="nbOpenNewCustPop()">${svg(IC.personAdd)}<span>Add new customer</span></div>`;
-  document.getElementById('nb-cust-list').innerHTML=html;
+/* --- customer: separate Name + Number columns, each with a suggestions
+   dropdown. Picking a suggestion fills both fields; typing a new name/number
+   just leaves them for inline creation on save (name required). --- */
+function nbNameInput(){nbCustId='';nbCustSearch('name');}
+function nbPhoneInput(){nbCustId='';nbCustSearch('phone');}
+function nbCustSearch(field){
+  const isName=field==='name';
+  const combo=document.getElementById(isName?'nb-name-combo':'nb-phone-combo');
+  const list=document.getElementById(isName?'nb-name-list':'nb-phone-list');
+  const other=document.getElementById(isName?'nb-phone-combo':'nb-name-combo');
+  other.classList.remove('open');
+  const q=(document.getElementById(isName?'nb-cust-name':'nb-cust-phone').value||'').trim().toLowerCase();
+  if(!q){combo.classList.remove('open');list.innerHTML='';return;}
+  const matches=customers.filter(c=>isName?c.name.toLowerCase().includes(q):(c.phone||'').toLowerCase().includes(q)).slice(0,6);
+  list.innerHTML=matches.length
+    ?matches.map(c=>`<div class="combo-opt" onclick="nbPickCust('${c.id}')"><span class="co-nm">${esc(c.name)}</span><span class="co-ph">${esc(c.phone||'')}</span></div>`).join('')
+    :`<div class="combo-empty">No match — saved as a new customer</div>`;
+  combo.classList.add('open');
 }
-function nbPickCust(id){const c=cust(id);nbCustId=id;document.getElementById('nb-cust-search').value=c.name+(c.phone?' · '+c.phone:'');document.getElementById('nb-combo').classList.remove('open');}
-function nbOpenNewCustPop(){
-  const prefill=(document.getElementById('nb-cust-search').value||'').trim();
-  document.getElementById('nb-combo').classList.remove('open');
-  const pop=document.createElement('div');pop.className='custpop';pop.id='nb-custpop';
-  pop.innerHTML=`<div class="card2">
-    <h3>New Customer</h3>
-    <div class="field"><label>Name</label><input id="ncp-name" placeholder="Customer name" value="${esc(prefill)}"></div>
-    <div class="field"><label>Phone</label><input id="ncp-phone" placeholder="+91…"></div>
-    <div id="ncp-err" class="auth-err" style="display:none"></div>
-    <button class="btn-primary" onclick="nbSaveNewCust()">${svg(IC.check)}Add Customer</button>
-    <button class="btn-ghost" onclick="nbCloseCustPop()">Cancel</button>
-  </div>`;
-  document.body.appendChild(pop);
-  const nm=document.getElementById('ncp-name');nm.focus();nm.setSelectionRange(nm.value.length,nm.value.length);
+function nbPickCust(id){
+  const c=cust(id);nbCustId=id;
+  document.getElementById('nb-cust-name').value=c.name;
+  document.getElementById('nb-cust-phone').value=c.phone||'';
+  document.getElementById('nb-name-combo').classList.remove('open');
+  document.getElementById('nb-phone-combo').classList.remove('open');
 }
-function nbCloseCustPop(){const p=document.getElementById('nb-custpop');if(p)p.remove();}
-function nbSaveNewCust(){
-  const err=document.getElementById('ncp-err');
-  const name=(document.getElementById('ncp-name').value||'').trim();
-  if(!name){err.textContent='Enter a name for the new customer';err.style.display='block';return;}
+/* Resolve the customer at save time: selected → existing; else match by
+   phone/name, else create a new customer (name required). */
+function nbResolveCustomer(fail){
+  const name=(document.getElementById('nb-cust-name').value||'').trim();
+  const phone=(document.getElementById('nb-cust-phone').value||'').trim();
+  if(nbCustId)return nbCustId;
+  if(!name){fail('Customer name is required');return null;}
+  let existing=null;
+  if(phone)existing=customers.find(c=>(c.phone||'')===phone);
+  if(!existing)existing=customers.find(c=>c.name.toLowerCase()===name.toLowerCase()&&(c.phone||'')===phone);
+  if(existing)return existing.id;
   const cid='c'+(customers.length+1);
-  customers.push({id:cid,name,phone:(document.getElementById('ncp-phone').value||'').trim()});
-  nbCloseCustPop();
-  nbPickCust(cid);
-  toast('Customer added');
+  customers.push({id:cid,name,phone});
+  return cid;
 }
 function saveBooking(){
   const err=document.getElementById('nb-err');const fail=m=>{err.textContent=m;err.style.display='block';};
-  if(!nbCustId)return fail('Select a customer or add a new one');
+  const cid=nbResolveCustomer(fail);
+  if(!cid)return;
   if(!nbEvents.length)return fail('Add at least one event');
   if(nbEvents.some(e=>!e.date))return fail('Pick a date for every event');
   if(nbEvents.some(e=>!e.types.length))return fail('Select at least one type for every event');
   const total=parseFloat(document.getElementById('nb-total').value)||0;
   const adv=parseFloat(document.getElementById('nb-adv').value)||0;
   if(adv>total)return fail('Advance cannot exceed the total amount');
-  const events=nbEvents.map(e=>({date:new Date(e.date+'T10:00:00'),types:[...e.types],venue:(e.venue||'').trim()}));
+  const events=nbEvents.map(e=>({date:new Date(e.date+'T10:00:00'),types:[...e.types],services:[...(e.services||[])],venue:(e.venue||'').trim()}));
   const bookDate=events[0].date;
-  if(orders.filter(o=>sameDay(o.eventDate,bookDate)).length>=6)return fail('Maximum 6 bookings per day');
+  if(orders.filter(o=>o.id!==nbEditId&&sameDay(o.eventDate,bookDate)).length>=6)return fail('Maximum 6 bookings per day');
   const eventTypes=[...new Set(events.flatMap(e=>e.types))];
+  const services=[...new Set(events.flatMap(e=>e.services))];
+  const notes=(document.getElementById('nb-notes').value||'').trim();
+  if(nbEditId){
+    const o=orders.find(x=>x.id===nbEditId);
+    if(o)Object.assign(o,{customerId:cid,eventTypes,services,eventDate:bookDate,venue:events[0].venue,events,totalAmount:total,advanceAmount:adv,notes});
+    const eid=nbEditId;nbEditId=null;
+    closeSheet();refresh();
+    if(document.getElementById('page-orderDetail').classList.contains('active'))renderOrderDetail(eid);
+    if(document.getElementById('page-customerDetail').classList.contains('active'))renderCustomerDetail(cdCustId);
+    toast('Booking updated');return;
+  }
   orders.push({
-    id:'o'+(orders.length+1),orderCode:nextOrderCode(),customerId:nbCustId,eventTypes,eventDate:bookDate,
+    id:'o'+(orders.length+1),orderCode:nextOrderCode(),customerId:cid,eventTypes,services,eventDate:bookDate,bookingDate:new Date(),
     venue:events[0].venue,events,
     totalAmount:total,advanceAmount:adv,status:'booked',
-    notes:(document.getElementById('nb-notes').value||'').trim(),documents:[]
+    notes,documents:[]
   });
 closeSheet();refresh();calSel=bookDate;go('calendar');toast('Booking created');
 }
@@ -1458,12 +1742,13 @@ function renderSettings(){
   document.getElementById('settingsBody').innerHTML=`
     <div style="height:8px"></div>
     ${settile('hl',IC.premium,'Upgrade to Pro','Unlock premium studio features',"go('upgrade')")}
+    <div class="set-section">Account</div>
+    ${settile('',IC.person,'Profile',esc(studio.businessName),"go('profile')")}
     <div class="set-section">Appearance</div>
     ${settile('',IC.palette,'Theme',theme==='dark'?'Dark':'Light',"openThemeDialog()")}
-    ${settile('',IC.language,'Language','English',"openLanguageDialog()")}
     <div class="set-section">Studio</div>
-    ${settile('',IC.category,'Category Configuration','Manage event types & colours',"go('category')")}
-    ${settile('',IC.bell,'Notifications','Reminders & alerts',"go('notifications')")}
+    ${settile('',IC.category,'Type Configuration','Manage booking types & colours',"go('category')")}
+    ${settileToggle(IC.bell,'Allow Notifications',notifyEnabled?'Reminders & alerts are on':'Reminders & alerts are off',notifyEnabled,"toggleNotify()")}
     <div class="set-section">More</div>
     ${settile('',IC.share,'Share App','',"shareApp()")}
     ${settile('',IC.help,'Help & Support','',"openFeedback('Help & Support')")}
@@ -1489,31 +1774,79 @@ function openThemeDialog(){
     <div class="actions"><button onclick="closeSheet()">Close</button></div>`);
 }
 function setTheme(mode){document.documentElement.setAttribute('data-theme',mode);closeSheet();renderSettings();}
-function openLanguageDialog(){
-  openDialog(`<h3>Language</h3>
-    <div class="radio sel" onclick="closeSheet()"><span class="dot"></span>English</div>
-    <div class="radio" onclick="closeSheet()"><span class="dot"></span>ಕನ್ನಡ</div>
-    <div class="actions"><button onclick="closeSheet()">Close</button></div>`);
+function settileToggle(icon,title,sub,checked,onclick){
+  return `<div class="settile" onclick="${onclick}" style="cursor:pointer">
+    <span class="lead">${svg(icon)}</span>
+    <span class="stx"><span class="stt">${title}</span>${sub?`<span class="sts">${sub}</span>`:''}</span>
+    <span class="switch ${checked?'on':''}"></span>
+  </div>`;
 }
-function shareApp(){openDialog(`<h3>Share App</h3><p>Invite link copied. Share ShutterBook with fellow photographers!</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
+function toggleNotify(){notifyEnabled=!notifyEnabled;renderSettings();updateNotifCount();}
+function shareApp(){openDialog(`<h3>Share App</h3><p>Invite link copied. Share PVG App with fellow photographers!</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
 function confirmLogout(){openDialog(`<h3>Logout</h3><p>Are you sure you want to log out?</p><div class="actions"><button onclick="closeSheet()">Cancel</button><button class="danger" onclick="closeSheet();go('login')">Logout</button></div>`);}
 
 /* ============ NOTIFICATIONS ============ */
+/* Alerts: booking reminder 1 day before; payment-pending follow-ups at 3 & 6
+   months. Each alert fires on a date, lingers 7 days, then auto-deletes.
+   Manually dismissed alerts are remembered in dismissedAlerts. */
+const ALERT_TTL_DAYS=7;
+let dismissedAlerts=new Set();
+let notifyEnabled=true;   // Settings → Allow Notifications
+function addMonths(d,n){const x=new Date(d);const day=x.getDate();x.setMonth(x.getMonth()+n);if(x.getDate()<day)x.setDate(0);return x;}
+const daysSince=(now,d)=>Math.floor((now-d)/86400000);
+function buildAlerts(){
+  const now=new Date();const out=[];
+  orders.forEach(o=>{
+    const c=cust(o.customerId);
+    const bal=o.totalAmount-paidFor(o);
+    // 1) Booking reminder — fires the day before the event
+    const before=new Date(o.eventDate);before.setDate(before.getDate()-1);before.setHours(9,0,0,0);
+    const rel=sameDay(o.eventDate,now)?'Shoot today':(o.eventDate>now?'Shoot tomorrow':'Shoot reminder');
+    out.push({id:o.id+':booking',kind:'booking',fire:before,ref:o.eventDate,order:o,
+      title:rel+' — '+c.name,
+      sub:o.eventTypes.join(', ')+(o.venue?' · '+o.venue:'')});
+    // 2) Payment pending — fires 3 and 6 months after the event (only if a balance remains)
+    if(bal>0){
+      [3,6].forEach(m=>{
+        out.push({id:o.id+':pay'+m,kind:'payment',fire:addMonths(o.eventDate,m),ref:o.eventDate,order:o,
+          title:m+'-month payment pending — '+c.name,
+          sub:'Balance '+money(bal)+' outstanding since '+dMonY(o.eventDate)});
+      });
+    }
+  });
+  return out.filter(a=>{
+    if(dismissedAlerts.has(a.id))return false;
+    const age=daysSince(now,a.fire);
+    return age>=0&&age<=ALERT_TTL_DAYS;        // fired already, not yet auto-deleted
+  }).sort((a,b)=>b.fire-a.fire);
+}
+function updateNotifCount(){
+  const b=document.getElementById('notifCount');if(!b)return;
+  const n=notifyEnabled?buildAlerts().length:0;b.textContent=n;b.style.display=n?'grid':'none';
+}
+function dismissAlert(id){dismissedAlerts.add(id);renderNotifications();updateNotifCount();}
 function renderNotifications(){
   const now=new Date();
   const todays=orders.filter(o=>sameDay(o.eventDate,now));
-  const reminders=[];
-  todays.forEach(o=>{const c=cust(o.customerId);reminders.push({kind:'today',title:'Shoot today — '+c.name,sub:o.eventTypes.join(', ')+(o.venue?' · '+o.venue:''),date:o.eventDate});});
-  orders.filter(o=>o.status==='delivered').forEach(o=>{const c=cust(o.customerId);reminders.push({kind:'follow',title:'Follow-up — '+c.name,sub:'Ask for a review & referrals',date:o.eventDate});});
+  const alerts=notifyEnabled?buildAlerts():[];
   const banner=`<div class="notif-banner"><div class="av">${svg(IC.today)}</div>
     <div><div class="nt">Today's Orders</div><div class="ns">${todays.length?todays.length+' booking(s) scheduled today.':'No bookings scheduled today.'}</div></div></div>`;
-  const list=reminders.length
-    ?`<div class="card" style="padding:4px 16px;margin-top:8px">${reminders.map(r=>{
-        const col=r.kind==='today'?'#4285D4':'#E5A928';const ic=r.kind==='today'?IC.camera:IC.history;
+  if(!notifyEnabled){
+    document.getElementById('notificationsBody').innerHTML=banner+
+      `<div class="title-md" style="margin:20px 0 8px">Alerts & Reminders</div>`+
+      emptyState('bell','Notifications are off','Turn on “Allow Notifications” in Settings to receive booking and payment reminders.');
+    return;
+  }
+  const list=alerts.length
+    ?`<div class="card" style="padding:4px 16px;margin-top:8px">${alerts.map(a=>{
+        const col=a.kind==='payment'?'#D64545':'#4285D4';const ic=a.kind==='payment'?IC.rupee:IC.camera;
         return `<div class="reminder"><div class="av" style="background:${col}26;color:${col}">${svg(ic)}</div>
-          <div class="rinfo"><div class="rt">${esc(r.title)}</div><div class="rs">${esc(r.sub)}</div></div>
-          <div class="rd">${dMonY(r.date)}</div></div>`;}).join('')}</div>`
-    :emptyState('bell','You are all caught up','Daily shoot reminders and 3 & 6-month customer follow-ups will appear here.');
+          <div class="rinfo"><div class="rt">${esc(a.title)}</div><div class="rs">${esc(a.sub)}</div></div>
+          <div class="ralert-right">
+            <div class="rd">${dMonY(a.ref)}</div>
+            <button class="rdel" title="Dismiss" onclick="dismissAlert('${a.id}')">${svg(IC.close)}</button>
+          </div></div>`;}).join('')}</div>`
+    :emptyState('bell','You are all caught up','Booking reminders (1 day before) and 3 & 6-month payment-pending alerts appear here, then auto-clear after a week.');
   document.getElementById('notificationsBody').innerHTML=banner+
     `<div class="title-md" style="margin:20px 0 8px">Alerts & Reminders</div>`+list;
 }
@@ -1540,13 +1873,30 @@ function renderProfile(){
 function saveProfile(){
   const email=(document.getElementById('pf-email').value||'').trim();
   if(!email){toast('Email cannot be empty');return;}
-  studio.businessName=(document.getElementById('pf-biz').value||'').trim()||'ShutterBook';
+  if(email!==studio.email){openEmailOtp(email);return;}
+  commitProfile();
+}
+function commitProfile(){
+  studio.businessName=(document.getElementById('pf-biz').value||'').trim()||'PVG App';
   studio.address=(document.getElementById('pf-addr').value||'').trim();
   studio.owner=(document.getElementById('pf-owner').value||'').trim();
-  studio.email=email;studio.phone=(document.getElementById('pf-phone').value||'').trim();
+  studio.email=(document.getElementById('pf-email').value||'').trim();
+  studio.phone=(document.getElementById('pf-phone').value||'').trim();
   document.getElementById('bizName').textContent=studio.businessName;
   document.getElementById('studioLogo').textContent=initial(studio.businessName);
   toast('Profile updated');
+}
+function openEmailOtp(email){
+  openDialog(`<h3>Verify email change</h3>
+    <p>Enter the 4-digit code sent to <b>${esc(email)}</b>.<br><span style="font-style:italic">(Prototype mode: the code is 1234)</span></p>
+    <div class="field" style="margin-top:14px"><label>OTP</label><input id="pf-otp" maxlength="4" placeholder="1234" inputmode="numeric"></div>
+    <div id="pf-otp-err" class="auth-err" style="display:none"></div>
+    <div class="actions"><button onclick="closeSheet()">Cancel</button><button onclick="verifyEmailOtp()">Verify</button></div>`);
+}
+function verifyEmailOtp(){
+  const otp=(document.getElementById('pf-otp').value||'').trim();
+  if(otp!=='1234'){const e=document.getElementById('pf-otp-err');e.textContent='Incorrect OTP. Try again.';e.style.display='block';return;}
+  closeSheet();commitProfile();
 }
 
 /* ============ CATEGORY CONFIGURATION ============ */
@@ -1588,16 +1938,13 @@ function openFeedback(title){document.getElementById('feedbackTitle').textConten
 function renderFeedback(){
   document.getElementById('feedbackBody').innerHTML=`
     <div class="title-md" style="margin-bottom:24px">We would love to hear from you</div>
-    <div class="field"><label>Name</label><input id="fb-name"></div>
-    <div class="field"><label>Email / Phone</label><input id="fb-contact"></div>
-    <div class="field"><label>Subject</label><input id="fb-subject"></div>
-    <div class="field"><label>Message</label><textarea id="fb-msg" style="min-height:120px"></textarea></div>
+    <div class="field"><label>Message</label><textarea id="fb-msg" style="min-height:140px" placeholder="Type your message…"></textarea></div>
     <button class="btn-primary" style="margin-top:24px" onclick="submitFeedback()">${svg(IC.send)}Submit</button>
   `;
 }
 function submitFeedback(){
-  const ok=['fb-name','fb-contact','fb-subject','fb-msg'].every(id=>(document.getElementById(id).value||'').trim());
-  if(!ok){toast('This field is required');return;}
+  const msg=(document.getElementById('fb-msg').value||'').trim();
+  if(!msg){toast('Please enter a message');return;}
   openDialog(`<h3>Thank you!</h3><p>Your message has been received. We'll get back to you soon.</p><div class="actions"><button onclick="closeSheet();goBack()">OK</button></div>`);
 }
 
@@ -1613,7 +1960,7 @@ function renderUpgrade(){
   document.getElementById('upgradeBody').innerHTML=`
     <div class="pro-hero">
       <div class="av">${svg(IC.premium)}</div>
-      <div class="t">ShutterBook Pro</div>
+      <div class="t">PVG App Pro</div>
       <div class="s">Everything you need to run a busy studio</div>
     </div>
     <div class="title-md" style="margin:24px 0 8px">What you get</div>
@@ -1628,32 +1975,34 @@ function upgradeSoon(){openDialog(`<h3>Coming Soon</h3><p>Pro features arrive in
 function renderLogin(){
   document.getElementById('loginBody').innerHTML=`
     <div class="auth-av">${svg(IC.camera)}</div>
-    <div class="headline-md auth-center">ShutterBook</div>
+    <div class="headline-md auth-center">PVG App</div>
     <div class="body-sm auth-center" style="margin-top:4px;margin-bottom:32px">Welcome back to your studio</div>
-    <div class="field"><label>Email or Phone</label><div class="field-ico">${svg(IC.person)}<input id="lg-id" value="studio@shutterbook.app"></div></div>
+    <div class="field"><label>Email or Phone</label><div class="field-ico">${svg(IC.person)}<input id="lg-id" value="studio@pvg-app.app"></div></div>
     <div class="field"><label>Password</label><div class="field-ico">${svg(IC.lock)}<input type="password" id="lg-pw" value="demo1234"><button class="field-suffix" onclick="togglePw('lg-pw',this)">${svg(IC.eye)}</button></div></div>
     <button class="link-right" onclick="go('forgot')">Forgot Password?</button>
     <button class="btn-primary" onclick="go('calendar')">Login</button>
     <button class="btn-secondary" onclick="go('register')">Create a new account</button>
   `;
 }
+let regData=null;
 function renderRegister(){
+  const d=regData||{};
   document.getElementById('registerBody').innerHTML=`
     <div style="height:8px"></div>
     <div class="headline-sm">Set up your studio</div>
     <div class="body-sm" style="margin-top:4px;margin-bottom:16px">This information appears in your app header.</div>
     <div class="section-title">Business details</div>
-    <div class="field"><label>Business / Studio Name</label><input id="rg-biz"></div>
-    <div class="field"><label>Address (optional)</label><textarea id="rg-addr"></textarea></div>
-    <div class="field"><label>Owner Name (optional)</label><input id="rg-owner"></div>
+    <div class="field"><label>Business / Studio Name</label><input id="rg-biz" value="${esc(d.biz||'')}"></div>
+    <div class="field"><label>Address (optional)</label><textarea id="rg-addr">${esc(d.addr||'')}</textarea></div>
+    <div class="field"><label>Owner Name (optional)</label><input id="rg-owner" value="${esc(d.owner||'')}"></div>
     <div class="section-title" style="margin-top:16px">Account</div>
-    <div class="field"><label>Email</label><input id="rg-email"></div>
-    <div class="field"><label>Phone</label><input id="rg-phone"></div>
+    <div class="field"><label>Email</label><input id="rg-email" value="${esc(d.email||'')}"></div>
+    <div class="field"><label>Phone</label><input id="rg-phone" value="${esc(d.phone||'')}"></div>
     <div class="field"><label>Password</label><input type="password" id="rg-pw"></div>
     <div class="field"><label>Confirm Password</label><input type="password" id="rg-pw2"></div>
     <div id="rg-err" class="auth-err" style="display:none"></div>
     <button class="btn-primary" style="margin-top:16px" onclick="doRegister()">Register</button>
-    <button class="btn-ghost" onclick="go('login')">Already have an account? Login</button>
+    <button class="btn-ghost" onclick="regData=null;go('login')">Already have an account? Login</button>
   `;
 }
 function doRegister(){
@@ -1663,8 +2012,35 @@ function doRegister(){
   const pw=document.getElementById('rg-pw').value,pw2=document.getElementById('rg-pw2').value;
   if(!biz||!email||!pw)return fail('This field is required');
   if(pw!==pw2)return fail('Passwords do not match');
-  studio.businessName=biz;studio.email=email;
-  document.getElementById('bizName').textContent=biz;document.getElementById('studioLogo').textContent=initial(biz);
+  regData={biz,email,
+    addr:(document.getElementById('rg-addr').value||'').trim(),
+    owner:(document.getElementById('rg-owner').value||'').trim(),
+    phone:(document.getElementById('rg-phone').value||'').trim()};
+  renderRegisterOtp();
+}
+function renderRegisterOtp(){
+  document.getElementById('registerBody').innerHTML=`
+    <div style="height:8px"></div>
+    <div class="headline-sm">Verify your email</div>
+    <div class="body-sm" style="margin-top:4px">Enter the 4-digit code sent to <b>${esc(regData.email)}</b></div>
+    <div class="body-sm" style="font-style:italic;margin-top:4px">(Prototype mode: the code is 1234)</div>
+    <div class="field" style="margin-top:16px"><label>OTP</label><input id="rg-otp" maxlength="4" placeholder="1234" inputmode="numeric"></div>
+    <div id="rg-err" class="auth-err" style="display:none"></div>
+    <button class="btn-primary" style="margin-top:8px" onclick="verifyRegisterOtp()">Verify &amp; Create Account</button>
+    <button class="btn-ghost" onclick="renderRegister()">Back</button>
+  `;
+}
+function verifyRegisterOtp(){
+  const err=document.getElementById('rg-err');const fail=m=>{err.textContent=m;err.style.display='block';};
+  const otp=(document.getElementById('rg-otp').value||'').trim();
+  if(otp!=='1234')return fail('Incorrect OTP. Try again.');
+  studio.businessName=regData.biz;studio.email=regData.email;
+  if(regData.addr)studio.address=regData.addr;
+  if(regData.owner)studio.owner=regData.owner;
+  if(regData.phone)studio.phone=regData.phone;
+  document.getElementById('bizName').textContent=studio.businessName;
+  document.getElementById('studioLogo').textContent=initial(studio.businessName);
+  regData=null;
   go('login');toast('Account created — please log in');
 }
 let forgotStep=0;
@@ -1674,7 +2050,7 @@ function renderForgot(){
 function drawForgot(){
   const steps=[
     `<div class="title-lg">Enter your account email</div>
-     <div class="field" style="margin-top:16px"><label>Email</label><input id="fg-email" value="studio@shutterbook.app"></div>
+     <div class="field" style="margin-top:16px"><label>Email</label><input id="fg-email" value="studio@pvg-app.app"></div>
      <button class="btn-primary" onclick="forgotNext()">Verify</button>`,
     `<div class="title-lg">Enter OTP</div>
      <div class="body-md" style="margin-top:8px">Enter the 6-digit code sent to your email</div>
@@ -1722,6 +2098,7 @@ function toast(msg){const s=document.getElementById('snackbar');s.textContent=ms
 
 /* ---- Boot: Splash → Login (matches SplashScreen → LoginScreen) ---- */
 renderDashboard();          // prime header notification badge
+calSwipeInit();             // enable left/right swipe on the calendar
 go('splash');
 setTimeout(()=>go('login'),1200);
 </script>

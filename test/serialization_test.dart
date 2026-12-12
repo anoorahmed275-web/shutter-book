@@ -4,11 +4,11 @@
 // device.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shutterbook/models/category.dart';
-import 'package:shutterbook/models/customer.dart';
-import 'package:shutterbook/models/order.dart';
-import 'package:shutterbook/models/payment.dart';
-import 'package:shutterbook/models/user.dart';
+import 'package:pvg_app/models/category.dart';
+import 'package:pvg_app/models/customer.dart';
+import 'package:pvg_app/models/order.dart';
+import 'package:pvg_app/models/payment.dart';
+import 'package:pvg_app/models/user.dart';
 
 void main() {
   test('Order.fromJson parses a backend order payload', () {
@@ -48,7 +48,7 @@ void main() {
     expect(o.events!.first.types, ['Wedding']);
   });
 
-  test('Order.toJson emits the camelCase keys the backend expects', () {
+  test('Order.toJson emits camelCase keys and round-trips for backups', () {
     final o = Order(
       id: 'x',
       customerId: 'c1',
@@ -63,9 +63,15 @@ void main() {
     expect(j['eventTypes'], ['Wedding']);
     expect(j['totalAmount'], 30000);
     expect(j['pipelineStatus'], 'booked');
-    // Server-assigned fields are not sent.
-    expect(j.containsKey('orderCode'), isFalse);
     expect(j.containsKey('balance'), isFalse);
+    // Backups keep the booking code, creation time and Recycle Bin state.
+    o
+      ..orderCode = 'PVG20260007'
+      ..deletedAt = DateTime.utc(2026, 9, 21);
+    final back = Order.fromJson(o.toJson());
+    expect(back.orderCode, 'PVG20260007');
+    expect(back.createdAt.toUtc(), o.createdAt.toUtc());
+    expect(back.deletedAt, DateTime.utc(2026, 9, 21));
   });
 
   test('Payment round-trips advance/balance + string amount', () {

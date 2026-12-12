@@ -1,10 +1,10 @@
-// Smoke tests for ShutterBook. These validate pure logic that does not require
+// Smoke tests for PVG App. These validate pure logic that does not require
 // Hive to be initialised (Hive-backed widgets need a temp dir + adapters, which
 // is out of scope for a fast unit test here).
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shutterbook/models/order.dart';
-import 'package:shutterbook/utils/pipeline_status.dart';
+import 'package:pvg_app/models/order.dart';
+import 'package:pvg_app/utils/pipeline_status.dart';
 
 void main() {
   test('Order.balance = total - advance', () {

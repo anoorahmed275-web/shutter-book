@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ShutterBook — Studio Manager</title>
+<title>PVG App — Studio Manager</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display&display=swap" rel="stylesheet">
 <style>
   /* =========================================================
-     ShutterBook — HTML/CSS recreation of the Flutter UI.
+     PVG App — HTML/CSS recreation of the Flutter UI.
      Design tokens mirror UI_SPEC.md (lib/theme/*).
      Brand: Purple + White. Fonts: DM Serif Display + DM Sans.
      ========================================================= */
@@ -587,7 +587,7 @@
   <div class="appbar" id="appbar">
     <div class="studio-logo" id="studioLogo">S</div>
     <div class="biz">
-      <span class="name" id="bizName">ShutterBook</span>
+      <span class="name" id="bizName">PVG App</span>
       <span class="sub">Studio Manager</span>
     </div>
     <div class="appbar-actions">
@@ -743,7 +743,7 @@
     <div class="subbar"><button class="back" onclick="goBack()" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="stitle">Privacy Policy</div></div>
     <div class="op-body"><div class="page-pad privacy">
       <div class="headline-sm" style="margin-bottom:16px">Your data stays on your device</div>
-      <p>ShutterBook is an offline-first prototype. All your studio data — customers, bookings, payments and pipeline stages — is stored locally on this device and never leaves it.</p>
+      <p>PVG App is an offline-first prototype. All your studio data — customers, bookings, payments and pipeline stages — is stored locally on this device and never leaves it.</p>
       <p>There is no cloud sync, no account server and no third-party analytics. We do not collect, transmit or sell any personal information.</p>
       <p>Because data is local, uninstalling the app or clearing its storage will permanently remove your records. Cloud backup arrives in the production version.</p>
       <p>Images and documents you attach to bookings are referenced from your device storage and are not uploaded anywhere.</p>
@@ -760,7 +760,7 @@
   <!-- =========== AUTH / SPLASH (cover everything) =========== -->
   <div class="page ovl" id="page-splash">
     <div class="splash-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></div>
-    <div class="splash-t">ShutterBook</div>
+    <div class="splash-t">PVG App</div>
     <div class="splash-s">Photography Studio Manager</div>
   </div>
 
@@ -785,7 +785,7 @@
 
 <script>
 /* =========================================================
-   ShutterBook prototype — mirrors the Flutter data model
+   PVG App prototype — mirrors the Flutter data model
    (lib/models/*), theme (lib/theme/*) and screens (lib/screens/*).
    Vanilla JS, no framework.
    ========================================================= */
@@ -892,7 +892,7 @@ let orders=[
 let orderSeq=orders.length;
 const nextOrderCode=()=>{orderSeq++;return 'PVG'+new Date().getFullYear()+String(orderSeq).padStart(4,'0');};
 let payments=[]; // payments beyond the advance
-let studio={businessName:'ShutterBook',owner:'Studio Owner',email:'studio@shutterbook.app',phone:'+91 90000 00000',address:''};
+let studio={businessName:'PVG App',owner:'Studio Owner',email:'studio@pvg-app.app',phone:'+91 90000 00000',address:''};
 
 /* ---- Formatters (Fmt) ---- */
 const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
@@ -1711,7 +1711,7 @@ function settileToggle(icon,title,sub,checked,onclick){
   </div>`;
 }
 function toggleNotify(){notifyEnabled=!notifyEnabled;renderSettings();updateNotifCount();}
-function shareApp(){openDialog(`<h3>Share App</h3><p>Invite link copied. Share ShutterBook with fellow photographers!</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
+function shareApp(){openDialog(`<h3>Share App</h3><p>Invite link copied. Share PVG App with fellow photographers!</p><div class="actions"><button onclick="closeSheet()">OK</button></div>`);}
 function confirmLogout(){openDialog(`<h3>Logout</h3><p>Are you sure you want to log out?</p><div class="actions"><button onclick="closeSheet()">Cancel</button><button class="danger" onclick="closeSheet();go('login')">Logout</button></div>`);}
 
 /* ============ NOTIFICATIONS ============ */
@@ -1806,7 +1806,7 @@ function saveProfile(){
   commitProfile();
 }
 function commitProfile(){
-  studio.businessName=(document.getElementById('pf-biz').value||'').trim()||'ShutterBook';
+  studio.businessName=(document.getElementById('pf-biz').value||'').trim()||'PVG App';
   studio.address=(document.getElementById('pf-addr').value||'').trim();
   studio.owner=(document.getElementById('pf-owner').value||'').trim();
   studio.email=(document.getElementById('pf-email').value||'').trim();
@@ -1889,7 +1889,7 @@ function renderUpgrade(){
   document.getElementById('upgradeBody').innerHTML=`
     <div class="pro-hero">
       <div class="av">${svg(IC.premium)}</div>
-      <div class="t">ShutterBook Pro</div>
+      <div class="t">PVG App Pro</div>
       <div class="s">Everything you need to run a busy studio</div>
     </div>
     <div class="title-md" style="margin:24px 0 8px">What you get</div>
@@ -1904,9 +1904,9 @@ function upgradeSoon(){openDialog(`<h3>Coming Soon</h3><p>Pro features arrive in
 function renderLogin(){
   document.getElementById('loginBody').innerHTML=`
     <div class="auth-av">${svg(IC.camera)}</div>
-    <div class="headline-md auth-center">ShutterBook</div>
+    <div class="headline-md auth-center">PVG App</div>
     <div class="body-sm auth-center" style="margin-top:4px;margin-bottom:32px">Welcome back to your studio</div>
-    <div class="field"><label>Email or Phone</label><div class="field-ico">${svg(IC.person)}<input id="lg-id" value="studio@shutterbook.app"></div></div>
+    <div class="field"><label>Email or Phone</label><div class="field-ico">${svg(IC.person)}<input id="lg-id" value="studio@pvg-app.app"></div></div>
     <div class="field"><label>Password</label><div class="field-ico">${svg(IC.lock)}<input type="password" id="lg-pw" value="demo1234"><button class="field-suffix" onclick="togglePw('lg-pw',this)">${svg(IC.eye)}</button></div></div>
     <button class="link-right" onclick="go('forgot')">Forgot Password?</button>
     <button class="btn-primary" onclick="go('calendar')">Login</button>
@@ -1979,7 +1979,7 @@ function renderForgot(){
 function drawForgot(){
   const steps=[
     `<div class="title-lg">Enter your account email</div>
-     <div class="field" style="margin-top:16px"><label>Email</label><input id="fg-email" value="studio@shutterbook.app"></div>
+     <div class="field" style="margin-top:16px"><label>Email</label><input id="fg-email" value="studio@pvg-app.app"></div>
      <button class="btn-primary" onclick="forgotNext()">Verify</button>`,
     `<div class="title-lg">Enter OTP</div>
      <div class="body-md" style="margin-top:8px">Enter the 6-digit code sent to your email</div>

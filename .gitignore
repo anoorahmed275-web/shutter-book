@@ -8,5 +8,9 @@ build/
 android/.gradle/
 android/local.properties
 android/app/*.jks
+android/key.properties
 lib/l10n/app_localizations*.dart
 lib/l10n/app_localizations_*.dart
+
+# Secrets: SMTP credentials for --dart-define-from-file
+.env

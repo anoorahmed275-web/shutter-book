@@ -175,6 +175,7 @@ class CategoryConfigScreen extends ConsumerWidget {
   void _showEditor(BuildContext context, WidgetRef ref, {Category? existing}) {
     final nameController = TextEditingController(text: existing?.name ?? '');
     Color selected = existing?.color ?? _palette.first;
+    String? nameError;
 
     showModalBottomSheet(
       context: context,
@@ -197,7 +198,8 @@ class CategoryConfigScreen extends ConsumerWidget {
               TextField(
                 controller: nameController,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Category name'),
+                decoration: InputDecoration(
+                    labelText: 'Category name', errorText: nameError),
               ),
               const SizedBox(height: 20),
               const Text('Colour'),
@@ -271,8 +273,15 @@ class CategoryConfigScreen extends ConsumerWidget {
                 label: 'Save',
                 onPressed: () {
                   final name = nameController.text.trim();
-                  if (name.isEmpty) return;
                   final notifier = ref.read(categoryProvider.notifier);
+                  if (name.isEmpty) {
+                    setSheet(() => nameError = 'Enter a category name');
+                    return;
+                  }
+                  if (notifier.nameTaken(name, exceptId: existing?.id)) {
+                    setSheet(() => nameError = 'This category already exists');
+                    return;
+                  }
                   if (existing == null) {
                     notifier.add(name: name, color: selected);
                   } else {

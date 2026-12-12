@@ -1,24 +1,18 @@
-import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/order.dart';
-import '../services/api_client.dart';
 import 'hive_boxes.dart';
 
 Box<Order> get _box => Hive.box<Order>(HiveBoxes.orders);
 
-/// Orders (bookings), backed by the PVGApp API with a Hive mirror. The backend
-/// assigns the authoritative order code (PVG{year}{seq}); locally we show a
-/// provisional code immediately and reconcile with the server's on save.
+/// Orders (bookings), stored on-device in Hive. Each order gets a booking
+/// code of the form PVG{year}{seq}.
 class OrderNotifier extends StateNotifier<List<Order>> {
-  OrderNotifier(this._api) : super(_visibleOrders()) {
+  OrderNotifier() : super(_visibleOrders()) {
     _purgeExpired();
     _box.listenable().addListener(_refresh);
   }
-
-  final ApiClient _api;
 
   /// How long a deleted order stays in the Recycle Bin before it is purged.
   static const recycleBinRetention = Duration(days: 30);
@@ -39,7 +33,9 @@ class OrderNotifier extends StateNotifier<List<Order>> {
   int daysLeftInBin(Order order) {
     if (order.deletedAt == null) return 0;
     final purgeOn = order.deletedAt!.add(recycleBinRetention);
-    return purgeOn.difference(DateTime.now()).inDays.clamp(0, 30);
+    // Round up partial days so a just-deleted order shows 30, not 29.
+    final hours = purgeOn.difference(DateTime.now()).inHours;
+    return ((hours + 23) ~/ 24).clamp(0, 30);
   }
 
   /// Permanently removes bin items whose 30-day retention has elapsed.
@@ -54,48 +50,28 @@ class OrderNotifier extends StateNotifier<List<Order>> {
     }
   }
 
-  Future<void> refresh() async {
-    try {
-      final rows = await _api.listAll('/orders/');
-      // Parse each row independently so one malformed order can't discard the
-      // whole list. Bad rows are logged and skipped instead of aborting sync.
-      final items = <Order>[];
-      for (final e in rows) {
-        try {
-          items.add(Order.fromJson(e as Map<String, dynamic>));
-        } catch (err) {
-          debugPrint('order parse failed (skipped): $err\n  row: $e');
-        }
-      }
-      debugPrint('orders fetched: ${rows.length}, parsed: ${items.length}');
-      // Preserve the local Recycle Bin across the re-fetch: the server doesn't
-      // track soft-deletes, so carry deletedAt over onto the refreshed copies
-      // and keep any bin items the server no longer returns.
-      final binned = _box.values.where((o) => o.deletedAt != null).toList();
-      final binnedAt = {for (final o in binned) o.id: o.deletedAt};
-      await _box.clear();
-      final seen = <String>{};
-      for (final o in items) {
-        o.deletedAt = binnedAt[o.id];
-        await _box.put(o.id, o);
-        seen.add(o.id);
-      }
-      // Re-add bin items that vanished server-side so they aren't lost.
-      for (final o in binned) {
-        if (!seen.contains(o.id)) await _box.put(o.id, o);
-      }
-      _purgeExpired();
-    } catch (e) {
-      debugPrint('order refresh failed: $e');
-    }
+  /// Re-reads the box and purges expired bin items (after a backup import).
+  void reload() {
+    _purgeExpired();
+    _refresh();
   }
 
-  /// Provisional booking code shown before the server responds. The backend
-  /// generates the authoritative one; this only avoids a blank field.
+  /// Bookings created on this device, including ones in the Recycle Bin, so
+  /// deleting a booking does not free up a slot on the free plan.
+  int get bookingsCreated => _box.length;
+
+  /// Next booking code for the current year: one past the highest sequence
+  /// already used this year (including Recycle Bin orders), so codes stay
+  /// unique even after orders are permanently deleted.
   String nextOrderCode() {
-    final year = DateTime.now().year;
-    final seq = _box.length + 1;
-    return 'PVG$year${seq.toString().padLeft(4, '0')}';
+    final prefix = 'PVG${DateTime.now().year}';
+    var maxSeq = 0;
+    for (final o in _box.values) {
+      if (!o.orderCode.startsWith(prefix)) continue;
+      final seq = int.tryParse(o.orderCode.substring(prefix.length));
+      if (seq != null && seq > maxSeq) maxSeq = seq;
+    }
+    return '$prefix${(maxSeq + 1).toString().padLeft(4, '0')}';
   }
 
   Order add({
@@ -129,22 +105,7 @@ class OrderNotifier extends StateNotifier<List<Order>> {
       pipelineStatus: pipelineStatus,
     );
     _box.put(order.id, order);
-    unawaited(_create(order));
     return order;
-  }
-
-  /// POSTs a new order and reconciles the local copy with the server's
-  /// (authoritative orderCode / balance / timestamps).
-  Future<void> _create(Order order) async {
-    try {
-      final res = await _api.post('/orders/', data: order.toJson());
-      if (res.statusCode == 201 && res.data is Map) {
-        final server = Order.fromJson(res.data as Map<String, dynamic>);
-        await _box.put(server.id, server);
-      }
-    } catch (e) {
-      debugPrint('order create failed: $e');
-    }
   }
 
   /// Applies edits from the booking form to an existing order in place.
@@ -173,7 +134,6 @@ class OrderNotifier extends StateNotifier<List<Order>> {
       ..services = services
       ..events = events;
     _box.put(order.id, order);
-    unawaited(_patch(order));
   }
 
   void updateStatus(String orderId, PipelineStatus status) {
@@ -181,17 +141,14 @@ class OrderNotifier extends StateNotifier<List<Order>> {
     if (order == null) return;
     order.pipelineStatus = status;
     order.save();
-    unawaited(_safe(() => _api
-        .patch('/orders/$orderId/', data: {'pipelineStatus': status.name})));
   }
 
   void update(Order order) {
     _box.put(order.id, order);
-    unawaited(_patch(order));
   }
 
-  /// Moves an order to the Recycle Bin (soft delete). The server copy is kept
-  /// so it can be restored; it's only removed when permanently deleted.
+  /// Moves an order to the Recycle Bin (soft delete). It can be restored
+  /// until it is permanently deleted.
   void delete(String orderId) {
     final order = _box.get(orderId);
     if (order == null || order.deletedAt != null) return;
@@ -216,12 +173,11 @@ class OrderNotifier extends StateNotifier<List<Order>> {
     _refresh();
   }
 
-  /// Permanently deletes an order (locally and on the server). Used by the
-  /// Recycle Bin's "Delete forever" and by the 30-day auto-purge.
+  /// Permanently deletes an order. Used by the Recycle Bin's
+  /// "Delete forever" and by the 30-day auto-purge.
   void deleteForever(String orderId) {
     if (!_box.containsKey(orderId)) return;
     _box.delete(orderId);
-    unawaited(_safe(() => _api.delete('/orders/$orderId/')));
   }
 
   /// Permanently deletes everything in the Recycle Bin.
@@ -237,17 +193,6 @@ class OrderNotifier extends StateNotifier<List<Order>> {
       .where((o) => o.customerId == customerId && o.deletedAt == null)
       .toList();
 
-  Future<void> _patch(Order order) =>
-      _safe(() => _api.patch('/orders/${order.id}/', data: order.toJson()));
-
-  Future<void> _safe(Future<void> Function() op) async {
-    try {
-      await op();
-    } catch (e) {
-      debugPrint('order push failed: $e');
-    }
-  }
-
   @override
   void dispose() {
     _box.listenable().removeListener(_refresh);
@@ -256,4 +201,4 @@ class OrderNotifier extends StateNotifier<List<Order>> {
 }
 
 final orderProvider = StateNotifierProvider<OrderNotifier, List<Order>>(
-    (ref) => OrderNotifier(ref.watch(apiClientProvider)));
+    (ref) => OrderNotifier());

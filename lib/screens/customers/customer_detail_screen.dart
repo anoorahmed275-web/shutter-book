@@ -8,6 +8,7 @@ import '../../providers/payment_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../utils/format.dart';
+import '../../utils/validators.dart';
 import '../../utils/pipeline_status.dart';
 import '../../widgets/common/app_empty_state.dart';
 import '../../widgets/common/app_status_badge.dart';
@@ -145,6 +146,7 @@ class CustomerDetailScreen extends ConsumerWidget {
     final name = TextEditingController(text: customer.name);
     final phone = TextEditingController(text: customer.phone);
     String? error;
+    String? phoneError;
     showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -162,7 +164,8 @@ class CustomerDetailScreen extends ConsumerWidget {
               TextField(
                 controller: phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Number'),
+                decoration: InputDecoration(
+                    labelText: 'Number', errorText: phoneError),
               ),
             ],
           ),
@@ -173,8 +176,20 @@ class CustomerDetailScreen extends ConsumerWidget {
             ),
             ElevatedButton(
               onPressed: () {
-                if (name.text.trim().isEmpty) {
-                  setDialog(() => error = 'Name is required');
+                final nameError =
+                    name.text.trim().isEmpty ? 'Name is required' : null;
+                var numberError = Validators.phone(phone.text);
+                if (numberError == null &&
+                    ref.read(customerProvider.notifier).findByPhone(phone.text,
+                            exceptId: customer.id) !=
+                        null) {
+                  numberError = 'Another customer already has this number';
+                }
+                if (nameError != null || numberError != null) {
+                  setDialog(() {
+                    error = nameError;
+                    phoneError = numberError;
+                  });
                   return;
                 }
                 customer

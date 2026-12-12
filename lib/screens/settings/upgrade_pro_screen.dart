@@ -1,41 +1,94 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../services/billing_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_button.dart';
 
-class UpgradeProScreen extends StatelessWidget {
+class UpgradeProScreen extends ConsumerStatefulWidget {
   const UpgradeProScreen({super.key});
 
+  @override
+  ConsumerState<UpgradeProScreen> createState() => _UpgradeProScreenState();
+}
+
+class _UpgradeProScreenState extends ConsumerState<UpgradeProScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Fetch the latest price from Google Play each time the screen opens.
+    Future.microtask(() => ref.read(proProvider.notifier).refresh());
+  }
+
+  void _showMessage(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  /// Only what the app really provides. Pro's difference is unlimited
+  /// bookings; the rest is included in every plan.
   static const _benefits = <(IconData, String, String)>[
     (
-      Icons.cloud_done_outlined,
-      'Cloud Backup & Sync',
-      'Keep your studio data safe and access it from any device.'
+      Icons.all_inclusive,
+      'Unlimited Bookings',
+      'No booking limit for as long as your plan is active. '
+          'The free plan includes $kFreeBookingLimit bookings.'
     ),
     (
       Icons.picture_as_pdf_outlined,
-      'Invoices & Reports',
-      'Generate professional invoices and revenue reports.'
+      'PDF Invoices on WhatsApp',
+      'Create PDF invoices and send them to clients on WhatsApp.'
     ),
     (
-      Icons.groups_outlined,
-      'Team Access',
-      'Invite assistants and editors with role-based access.'
+      Icons.payments_outlined,
+      'Payments & Balances',
+      'Record advances and payments, and track what is still due.'
     ),
     (
-      Icons.sms_outlined,
-      'Automated Reminders',
-      'Send booking and payment reminders to clients automatically.'
+      Icons.dashboard_outlined,
+      'Dashboard & Calendar',
+      'See bookings, earnings and pending amounts at a glance.'
     ),
     (
-      Icons.palette_outlined,
-      'Advanced Branding',
-      'Custom logo, colours and client-facing galleries.'
+      Icons.folder_copy_outlined,
+      'Backup & Transfer',
+      'Export your data and move it to a new phone.'
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final pro = ref.watch(proProvider);
+    ref.listen<ProState>(proProvider, (prev, next) {
+      if (next.error != null && next.error != prev?.error) {
+        _showMessage('Purchase Failed', next.error!);
+        ref.read(proProvider.notifier).clearError();
+      } else if (next.isPro && prev?.isPro == false) {
+        _showMessage('Welcome to Pro', 'Your Pro upgrade is now active.');
+      }
+    });
+
+    final String footer;
+    if (pro.isPro) {
+      footer = 'Pro is active on this Google account.';
+    } else if (pro.priceLabel != null) {
+      footer = '${pro.priceLabel} · Billed through Google Play';
+    } else if (pro.loading) {
+      footer = 'Loading price…';
+    } else {
+      footer = 'Pricing is unavailable right now.';
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Upgrade to Pro')),
       body: ListView(
@@ -82,7 +135,7 @@ class UpgradeProScreen extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: AppColors.primaryLight,
+                      backgroundColor: AppColors.tintOf(context),
                       child: Icon(b.$1, color: AppColors.primary, size: 20),
                     ),
                     const SizedBox(width: 14),
@@ -100,26 +153,16 @@ class UpgradeProScreen extends StatelessWidget {
               )),
           const SizedBox(height: 24),
           AppButton(
-            label: 'Upgrade to Pro',
+            label: pro.isPro ? 'Pro Active' : 'Upgrade to Pro',
             icon: Icons.workspace_premium,
-            onPressed: () => showDialog(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Coming Soon'),
-                content: const Text(
-                    'Pro subscription will be available in the production version.'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('OK')),
-                ],
-              ),
-            ),
+            loading: pro.purchasing,
+            onPressed:
+                pro.isPro ? null : () => ref.read(proProvider.notifier).buy(),
           ),
           const SizedBox(height: 8),
           Center(
-            child: Text('No payment is taken in this prototype.',
-                style: theme.textTheme.bodySmall),
+            child: Text(footer,
+                textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
           ),
         ],
       ),

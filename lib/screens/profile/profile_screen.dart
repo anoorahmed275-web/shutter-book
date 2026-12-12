@@ -1,8 +1,12 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/validators.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_section_title.dart';
 import '../../widgets/common/studio_logo.dart';
@@ -44,30 +48,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  bool _sending = false;
+
+  void _snack(String text) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _save() async {
     final user = ref.read(currentUserProvider);
-    if (user == null) return;
-    if (_email.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email cannot be empty')),
-      );
+    if (user == null || _sending) return;
+    final error = Validators.email(_email.text) ??
+        Validators.phone(_phone.text) ??
+        (_newPassword.text.isEmpty
+            ? null
+            : Validators.password(_newPassword.text));
+    if (error != null) {
+      _snack(error);
       return;
     }
-    // Changing the email requires re-verifying it via an OTP (prototype: 1234).
-    if (_email.text.trim() != (user.email)) {
-      _showEmailOtpDialog();
+    final repo = ref.read(authRepositoryProvider);
+    setState(() => _sending = true);
+    try {
+      // Changing the email requires verifying the new address with an OTP.
+      if (_email.text.trim().toLowerCase() != user.email.trim().toLowerCase()) {
+        await repo.sendEmailChangeOtp(_email.text.trim());
+        if (mounted) _showEmailOtpDialog();
+        return;
+      }
+      // Changing the password requires an OTP sent to the current email.
+      if (_newPassword.text.isNotEmpty) {
+        final sentTo = await repo.sendPasswordChangeOtp();
+        if (mounted) _showPasswordOtpDialog(sentTo);
+        return;
+      }
+    } on AuthException catch (e) {
+      if (mounted) _snack(e.message);
       return;
-    }
-    // Changing the password also requires OTP verification (prototype: 1234).
-    if (_newPassword.text.isNotEmpty) {
-      _showPasswordOtpDialog();
-      return;
+    } finally {
+      if (mounted) setState(() => _sending = false);
     }
     _commit();
   }
 
-  /// Password-change verification dialog. Prototype code is 1234.
-  void _showPasswordOtpDialog() {
+  /// Password-change verification dialog; the code was emailed to [sentTo].
+  void _showPasswordOtpDialog(String sentTo) {
     final otp = TextEditingController();
     String? error;
     showDialog<void>(
@@ -79,22 +102,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Enter the 4-digit code to confirm your new password',
+              Text(
+                  'Enter the $kPasswordChangeOtpLength-digit code sent to '
+                  '$sentTo to confirm your new password',
                   style: Theme.of(dialogContext).textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Text('(Prototype mode: the code is 1234)',
-                  style: Theme.of(dialogContext)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(fontStyle: FontStyle.italic)),
               const SizedBox(height: 12),
               TextField(
                 controller: otp,
                 keyboardType: TextInputType.number,
-                maxLength: 4,
+                maxLength: kPasswordChangeOtpLength,
                 decoration: InputDecoration(
                   labelText: 'OTP',
-                  hintText: '1234',
                   errorText: error,
                 ),
               ),
@@ -106,13 +124,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (otp.text.trim() != '1234') {
-                  setDialog(() => error = 'Invalid code');
-                  return;
+              onPressed: () async {
+                try {
+                  await ref
+                      .read(authRepositoryProvider)
+                      .verifyOtp(sentTo, otp.text.trim(), 'password_change');
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                  _commit();
+                } on AuthException catch (e) {
+                  setDialog(() => error = e.message);
+                } catch (_) {
+                  setDialog(() => error = 'Something went wrong. Try again.');
                 }
-                Navigator.of(dialogContext).pop();
-                _commit();
               },
               child: const Text('Verify'),
             ),
@@ -138,7 +161,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Profile updated')));
       Navigator.of(context).pop();
-    } on ApiException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
@@ -146,13 +169,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Network error. Try again.')),
+          const SnackBar(content: Text('Something went wrong. Try again.')),
         );
       }
     }
   }
 
-  /// Email-change verification dialog. Prototype code is 1234.
+  /// Email-change verification dialog; the code was emailed to the new address.
   void _showEmailOtpDialog() {
     final otp = TextEditingController();
     String? error;
@@ -165,22 +188,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Enter the 4-digit code sent to ${_email.text.trim()}',
+              Text(
+                  'Enter the $kEmailChangeOtpLength-digit code sent to '
+                  '${_email.text.trim()}',
                   style: Theme.of(dialogContext).textTheme.bodySmall),
-              const SizedBox(height: 4),
-              Text('(Prototype mode: the code is 1234)',
-                  style: Theme.of(dialogContext)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(fontStyle: FontStyle.italic)),
               const SizedBox(height: 12),
               TextField(
                 controller: otp,
                 keyboardType: TextInputType.number,
-                maxLength: 4,
+                maxLength: kEmailChangeOtpLength,
                 decoration: InputDecoration(
                   labelText: 'OTP',
-                  hintText: '1234',
                   errorText: error,
                 ),
               ),
@@ -198,10 +216,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       _email.text.trim(), otp.text.trim(), 'email_change');
                   if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                   _commit();
-                } on ApiException catch (e) {
+                } on AuthException catch (e) {
                   setDialog(() => error = e.message);
                 } catch (_) {
-                  setDialog(() => error = 'Network error. Try again.');
+                  setDialog(() => error = 'Something went wrong. Try again.');
                 }
               },
               child: const Text('Verify'),
@@ -210,6 +228,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  /// Picks an image and keeps a copy in app storage as the studio logo.
+  Future<void> _pickLogo() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final result = await FilePicker.platform
+          .pickFiles(type: FileType.image, withData: false);
+      final src = result?.files.single.path;
+      if (src == null) return;
+      final dir = await getApplicationDocumentsDirectory();
+      final ext = src.contains('.') ? src.substring(src.lastIndexOf('.')) : '';
+      // New name each time so the image cache never shows the old logo.
+      final dest =
+          '${dir.path}/studio_logo_${DateTime.now().millisecondsSinceEpoch}$ext';
+      await File(src).copy(dest);
+      final old = ref.read(currentUserProvider)?.logoPath;
+      await ref.read(authRepositoryProvider).setLogo(dest);
+      if (old != null && old.isNotEmpty && old != dest) {
+        final f = File(old);
+        if (await f.exists()) await f.delete();
+      }
+      messenger.showSnackBar(const SnackBar(content: Text('Logo updated')));
+    } catch (e) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Could not update the logo')));
+    }
   }
 
   @override
@@ -221,18 +266,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         padding: const EdgeInsets.all(20),
         children: [
           Center(
-            child: StudioLogo(
-              logoPath: user?.logoPath,
-              businessName: _businessName.text.isEmpty
-                  ? user?.businessName
-                  : _businessName.text,
-              size: 84,
+            child: GestureDetector(
+              onTap: _pickLogo,
+              child: StudioLogo(
+                logoPath: user?.logoPath,
+                businessName: _businessName.text.isEmpty
+                    ? user?.businessName
+                    : _businessName.text,
+                size: 84,
+              ),
             ),
           ),
           const SizedBox(height: 8),
           Center(
-            child: Text('Logo uploads arrive in the production version',
-                style: Theme.of(context).textTheme.bodySmall),
+            child: GestureDetector(
+              onTap: _pickLogo,
+              child: Text(
+                  (user?.logoPath ?? '').isEmpty
+                      ? 'Tap to upload logo'
+                      : 'Tap to change logo',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ),
           ),
           AppSpacing.gapXl,
           const AppSectionTitle('Business'),
@@ -269,7 +323,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 labelText: 'New Password (leave blank to keep current)'),
           ),
           AppSpacing.gapXl,
-          AppButton(label: 'Save Changes', icon: Icons.check, onPressed: _save),
+          AppButton(
+              label: 'Save Changes',
+              icon: Icons.check,
+              onPressed: _save,
+              loading: _sending),
         ],
       ),
     );

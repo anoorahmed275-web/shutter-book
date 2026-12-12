@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
-/// Renders the global app logo: the backend-provided image ([bytes]) when
-/// available, otherwise the bundled asset as a fallback. Used on the splash and
-/// login screens so the app identity is driven by the backend.
+/// Renders the global app logo: the cached image ([bytes]) when available,
+/// otherwise the bundled asset. Used on the splash and login screens.
 class AppLogo extends StatelessWidget {
   final List<int>? bytes;
   final double size;

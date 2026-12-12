@@ -24,9 +24,9 @@ class _OrderFilters {
   bool get isActive => category != null || payment != 'all';
 }
 
-/// The stage filter chips, in display order. `null` = All stages.
+/// The stage filter chips, in display order. With none selected every stage
+/// is shown; tapping the selected chip again clears it.
 const _stageOptions = <(PipelineStatus?, String)>[
-  (null, 'All'),
   (PipelineStatus.booked, 'Booking'),
   (PipelineStatus.ready, 'In Progress'),
   (PipelineStatus.delivered, 'Completed'),
@@ -68,8 +68,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('Delete $count order${count == 1 ? '' : 's'}?'),
         content: const Text(
-            'The selected bookings and their payment records will be removed. '
-            'This cannot be undone.'),
+            'The selected bookings and their payment records will be moved to '
+            'the Recycle Bin. You can restore them within 30 days.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -190,8 +190,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                             selected: selected,
                             // Highlight only — no checkmark (saves space).
                             showCheckmark: false,
-                            onSelected: (_) =>
-                                setState(() => _filters.status = value),
+                            onSelected: (_) => setState(() =>
+                                _filters.status = selected ? null : value),
                           );
                         },
                       ),

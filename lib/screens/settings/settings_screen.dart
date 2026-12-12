@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/hive_boxes.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/app_env.dart';
 import '../../theme/app_colors.dart';
 import '../auth/login_screen.dart';
 import '../profile/profile_screen.dart';
+import 'backup_screen.dart';
 import 'category_config_screen.dart';
 import 'feedback_screen.dart';
 import 'privacy_policy_screen.dart';
@@ -55,9 +56,9 @@ class SettingsScreen extends ConsumerWidget {
           Builder(builder: (context) {
             final on = ref.watch(notificationsEnabledProvider);
             return SwitchListTile(
-              secondary: const CircleAvatar(
-                backgroundColor: AppColors.primaryLight,
-                child: Icon(Icons.notifications_outlined,
+              secondary: CircleAvatar(
+                backgroundColor: AppColors.tintOf(context),
+                child: const Icon(Icons.notifications_outlined,
                     color: AppColors.primary, size: 20),
               ),
               title: const Text('Allow Notifications',
@@ -70,6 +71,12 @@ class SettingsScreen extends ConsumerWidget {
                   ref.read(notificationsEnabledProvider.notifier).set(v),
             );
           }),
+          _sectionLabel(context, 'Local data'),
+          _tile(context,
+              icon: Icons.folder_copy_outlined,
+              title: 'Backup & Transfer',
+              subtitle: 'Export or import data for another device',
+              onTap: () => _push(context, const BackupScreen())),
           _sectionLabel(context, 'More'),
           _tile(context,
               icon: Icons.palette_outlined,
@@ -121,7 +128,8 @@ class SettingsScreen extends ConsumerWidget {
       required VoidCallback onTap}) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: highlight ? AppColors.primary : AppColors.primaryLight,
+        backgroundColor:
+            highlight ? AppColors.primary : AppColors.tintOf(context),
         child: Icon(icon,
             color: highlight ? AppColors.white : AppColors.primary, size: 20),
       ),
@@ -167,24 +175,11 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  /// Opens the system share sheet with the invite text and Play Store link
+  /// (PLAY_STORE_URL / ANDROID_APP_ID in `.env`).
   Future<void> _shareApp(BuildContext context) async {
-    // Offline prototype: no share_plus dependency, so we copy the invite text
-    // to the clipboard and confirm. Swap in a native share sheet in production.
-    await Clipboard.setData(const ClipboardData(text: _shareMessage));
-    if (!context.mounted) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Share App'),
-        content: const Text(
-            '$_shareMessage\n\nThe invite text has been copied to your clipboard.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Done')),
-        ],
-      ),
-    );
+    await Share.share('$_shareMessage\n${AppEnv.playStoreUrl}',
+        subject: 'PVG App');
   }
 
   void _confirmLogout(BuildContext context, WidgetRef ref) {
@@ -198,13 +193,10 @@ class SettingsScreen extends ConsumerWidget {
               onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () async {
+            onPressed: () {
               Navigator.of(ctx).pop();
-              // Blacklist the refresh token + clear secure storage, drop the
-              // local mirror so another account can't see stale data, then
-              // clear the session.
-              await ref.read(authRepositoryProvider).logout();
-              await clearDataBoxes();
+              // Data lives only on this device, so logging out just ends the
+              // session; bookings stay for the next login.
               ref.read(sessionProvider.notifier).logout();
               if (!context.mounted) return;
               Navigator.of(context).pushAndRemoveUntil(

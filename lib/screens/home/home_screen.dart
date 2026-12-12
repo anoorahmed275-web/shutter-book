@@ -28,14 +28,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late int _month = DateTime.now().month - 1; // 0-based, like the HTML
 
   /// Rolling window (in months, from today) applied to the top Total
-  /// Earning / Total Pending cards. `null` means all-time.
-  int? _rangeMonths;
+  /// Earning / Total Pending cards.
+  int? _rangeMonths = 3;
 
   static const _rangeOptions = <(String, int?)>[
     ('3 Months', 3),
     ('6 Months', 6),
     ('1 Year', 12),
-    ('All time', null),
   ];
 
   double _paidFor(Order o, List<Payment> payments) =>

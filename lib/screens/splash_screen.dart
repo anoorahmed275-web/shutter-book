@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_config_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/sync_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common/app_logo.dart';
 import '../widgets/main_shell.dart';
@@ -24,12 +23,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   Future<void> _route() async {
     await Future.delayed(const Duration(milliseconds: 1200));
-    final activeUserId = ref.read(sessionProvider);
-    // If a session is already stored, refresh the owner's data before entering.
-    if (activeUserId != null) {
-      await syncAllData(ref);
-    }
     if (!mounted) return;
+    final activeUserId = ref.read(sessionProvider);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) =>
@@ -40,8 +35,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Branding (name/logo/tagline) is loaded from the backend and cached, so it
-    // shows here even on first paint / offline.
+    // Built-in branding (name/logo/tagline).
     final branding = ref.watch(appConfigProvider);
     return Scaffold(
       backgroundColor: AppColors.primary,

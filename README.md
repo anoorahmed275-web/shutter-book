@@ -1,6 +1,6 @@
-# ShutterBook — Prototype Build Instructions
+# PVG App — Prototype Build Instructions
 
-This is a **complete Flutter source project** for the ShutterBook app described
+This is a **complete Flutter source project** for the PVG App app described
 in the build prompt. It was generated in an environment without the Flutter
 SDK or internet access, so it has **not been compiled or run** — you'll do
 that on a machine that has Flutter installed. The steps below take you from
@@ -22,8 +22,8 @@ native `android/` Gradle project, since that's toolchain-generated and
 version-specific. Generate it with:
 
 ```bash
-cd shutterbook
-flutter create --platforms=android --org com.studio --project-name shutterbook .
+cd pvg-app
+flutter create --platforms=android --org com.pvg --project-name pvg_app .
 ```
 
 This fills in `android/` around your existing `lib/` and `pubspec.yaml`

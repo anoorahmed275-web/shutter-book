@@ -2,12 +2,11 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import '../services/api_client.dart';
 import 'hive_boxes.dart';
 
-/// Global app identity (name / tagline / logo) served by the backend at
-/// `GET /app-config/`. Loaded from whatever base URL the app is pointed at, so
-/// branding is controlled from the server — not hardcoded in the build.
+/// Global app identity (name / tagline / logo). The app runs fully on-device,
+/// so this is the built-in branding (plus any value cached on the device by an
+/// earlier online build). The logo falls back to the bundled asset.
 @immutable
 class AppBranding {
   final String appName;
@@ -22,9 +21,9 @@ class AppBranding {
     required this.logoBase64,
   });
 
-  /// Last-resort values used only until the backend responds the first time.
+  /// Built-in branding.
   static const fallback = AppBranding(
-    appName: 'ShutterBook',
+    appName: 'PVG App',
     tagline: 'Photography Studio Manager',
     logoBase64: '',
   );
@@ -56,14 +55,10 @@ class AppBranding {
 
 const _kAppConfigKey = 'app_branding';
 
-/// Holds the current branding: seeded from the on-device cache for an instant,
-/// offline-friendly first paint, then refreshed from the backend.
+/// Holds the current branding: the value cached on this device if there is
+/// one, otherwise the built-in [AppBranding.fallback].
 class AppConfigNotifier extends StateNotifier<AppBranding> {
-  AppConfigNotifier(this._api) : super(_cached()) {
-    refresh();
-  }
-
-  final ApiClient _api;
+  AppConfigNotifier() : super(_cached());
 
   static Box get _box => Hive.box(HiveBoxes.settings);
 
@@ -71,21 +66,8 @@ class AppConfigNotifier extends StateNotifier<AppBranding> {
     final raw = _box.get(_kAppConfigKey);
     return raw is Map ? AppBranding.fromMap(raw) : AppBranding.fallback;
   }
-
-  Future<void> refresh() async {
-    try {
-      final res = await _api.get('/app-config/');
-      if (res.statusCode == 200 && res.data is Map) {
-        final branding = AppBranding.fromMap(res.data as Map);
-        await _box.put(_kAppConfigKey, branding.toMap());
-        if (mounted) state = branding;
-      }
-    } catch (e) {
-      debugPrint('app-config refresh failed: $e');
-    }
-  }
 }
 
 final appConfigProvider =
     StateNotifierProvider<AppConfigNotifier, AppBranding>(
-        (ref) => AppConfigNotifier(ref.watch(apiClientProvider)));
+        (ref) => AppConfigNotifier());

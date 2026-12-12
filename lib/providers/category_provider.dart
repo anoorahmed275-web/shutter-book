@@ -1,40 +1,27 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/category.dart';
-import '../services/api_client.dart';
 import '../theme/app_colors.dart';
 import 'hive_boxes.dart';
 
 Box<Category> get _box => Hive.box<Category>(HiveBoxes.categories);
 
-/// Event categories + colours, backed by the PVGApp API with a Hive mirror.
-/// The backend seeds the default categories per owner at registration, so
-/// [refresh] loads those; the config screen's edits push through to the API.
+/// Event categories + colours, stored on-device in Hive. The default
+/// categories are seeded on first launch (see `initHive`).
 class CategoryNotifier extends StateNotifier<List<Category>> {
-  CategoryNotifier(this._api) : super(_box.values.toList()) {
+  CategoryNotifier() : super(_box.values.toList()) {
     _box.listenable().addListener(_refresh);
   }
 
-  final ApiClient _api;
-
   void _refresh() => state = _box.values.toList();
 
-  Future<void> refresh() async {
-    try {
-      final rows = await _api.listAll('/categories/');
-      final items = rows
-          .map((e) => Category.fromJson(e as Map<String, dynamic>))
-          .toList();
-      await _box.clear();
-      for (final c in items) {
-        await _box.put(c.id, c);
-      }
-    } catch (e) {
-      debugPrint('category refresh failed: $e');
-    }
+  /// Whether another category already uses [name] (case-insensitive).
+  bool nameTaken(String name, {String? exceptId}) {
+    final n = name.trim().toLowerCase();
+    return _box.values
+        .any((c) => c.id != exceptId && c.name.trim().toLowerCase() == n);
   }
 
   Category add({required String name, required Color color}) {
@@ -44,7 +31,6 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
       colorValue: color.toARGB32(),
     );
     _box.put(category.id, category);
-    unawaited(_safe(() => _api.post('/categories/', data: category.toJson())));
     return category;
   }
 
@@ -52,14 +38,10 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
     if (name != null) category.name = name.trim();
     if (color != null) category.colorValue = color.toARGB32();
     category.save();
-    unawaited(_safe(() =>
-        _api.patch('/categories/${category.id}/', data: category.toJson())));
   }
 
   void remove(Category category) {
-    final id = category.id;
     category.delete();
-    unawaited(_safe(() => _api.delete('/categories/$id/')));
   }
 
   /// Colour for a category name — falls back to the default palette if the
@@ -71,14 +53,6 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
     return AppColors.forCategoryFallback(name);
   }
 
-  Future<void> _safe(Future<void> Function() op) async {
-    try {
-      await op();
-    } catch (e) {
-      debugPrint('category push failed: $e');
-    }
-  }
-
   @override
   void dispose() {
     _box.listenable().removeListener(_refresh);
@@ -88,7 +62,7 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
 
 final categoryProvider =
     StateNotifierProvider<CategoryNotifier, List<Category>>(
-        (ref) => CategoryNotifier(ref.watch(apiClientProvider)));
+        (ref) => CategoryNotifier());
 
 /// Convenience: just the category names, used to build selection chips/filters.
 final categoryNamesProvider = Provider<List<String>>((ref) {

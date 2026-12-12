@@ -124,7 +124,6 @@ class Order extends HiveObject {
 
   /// When set, the order is in the Recycle Bin (soft-deleted). It is hidden
   /// from every list and permanently purged 30 days after this timestamp.
-  /// Local-only — not sent to / read from the server.
   @HiveField(15)
   DateTime? deletedAt;
 
@@ -193,10 +192,12 @@ class Order extends HiveObject {
         events: (json['events'] as List?)
             ?.map((e) => EventItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        deletedAt: json['deletedAt'] != null
+            ? DateTime.parse(json['deletedAt'] as String)
+            : null,
       );
 
-  /// Payload for POST/PATCH /orders/. Omits server-assigned read-only fields
-  /// (createdAt, orderCode, balance).
+  /// Backup payload (every stored field, including Recycle Bin state).
   Map<String, dynamic> toJson() => {
         'id': id,
         'customerId': customerId,
@@ -211,6 +212,9 @@ class Order extends HiveObject {
         'bookingDate': bookingDate?.toUtc().toIso8601String(),
         'services': services,
         'events': events?.map((e) => e.toJson()).toList(),
+        'orderCode': orderCode,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'deletedAt': deletedAt?.toUtc().toIso8601String(),
       };
 
   /// The event breakdown to render: the explicit [events] list when present,

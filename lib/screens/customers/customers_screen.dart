@@ -157,7 +157,7 @@ class _CustomerCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: AppColors.primaryLight,
+                backgroundColor: AppColors.tintOf(context),
                 child: Text(_initials,
                     style: const TextStyle(
                         color: AppColors.primaryDark,
@@ -182,7 +182,7 @@ class _CustomerCard extends StatelessWidget {
               Tooltip(
                 message: 'Call',
                 child: Material(
-                  color: AppColors.primaryLight,
+                  color: AppColors.tintOf(context),
                   borderRadius: BorderRadius.circular(10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),

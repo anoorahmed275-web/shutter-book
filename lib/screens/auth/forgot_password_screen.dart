@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/validators.dart';
 import 'login_screen.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -35,39 +35,61 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _submitEmail() async {
     if (_busy) return;
+    final invalid = Validators.email(_email.text);
+    if (invalid != null) {
+      setState(() => _error = invalid);
+      return;
+    }
     setState(() => _busy = true);
     try {
-      // Backend issues an OTP and never reveals whether the email exists.
       await ref.read(authRepositoryProvider).forgotPassword(_email.text.trim());
       if (mounted) {
         setState(() {
           _error = null;
+          _otp.clear();
           _step = _Step.otp;
         });
       }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Network error. Try again.');
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _submitOtp() {
+  Future<void> _submitOtp() async {
+    if (_busy) return;
     if (_otp.text.trim().isEmpty) {
       setState(() => _error = 'Enter the code sent to your email');
       return;
     }
-    // The code is verified when the reset is submitted (it is single-use).
-    setState(() {
-      _error = null;
-      _step = _Step.newPassword;
-    });
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .verifyOtp(_email.text.trim(), _otp.text.trim(), 'reset');
+      if (mounted) {
+        setState(() {
+          _error = null;
+          _step = _Step.newPassword;
+        });
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _submitNewPassword() async {
     if (_busy) return;
-    if (_newPassword.text.isEmpty) {
-      setState(() => _error = 'This field is required');
+    final weak = Validators.password(_newPassword.text);
+    if (weak != null) {
+      setState(() => _error = weak);
       return;
     }
     if (_newPassword.text != _confirm.text) {
@@ -78,7 +100,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     try {
       await ref.read(authRepositoryProvider).resetPassword(
             _email.text.trim(),
-            _otp.text.trim(),
             _newPassword.text,
           );
       if (!mounted) return;
@@ -88,10 +109,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
-    } on ApiException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Network error. Try again.');
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -146,19 +167,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           "Enter the 6-digit code sent to ${_email.text.trim()}",
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        const SizedBox(height: 4),
-        Text(
-          '(Prototype mode: the code is 123456)',
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(fontStyle: FontStyle.italic),
-        ),
         const SizedBox(height: 16),
         TextField(
           controller: _otp,
           keyboardType: TextInputType.number,
-          maxLength: 6,
+          maxLength: kResetOtpLength,
           decoration: const InputDecoration(labelText: 'OTP'),
         ),
         const SizedBox(height: 20),

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/feedback_provider.dart';
+import '../../services/app_env.dart';
+import '../../services/email_service.dart';
+import '../../utils/validators.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/common/app_button.dart';
@@ -35,8 +39,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     ('Other', Icons.chat_bubble_outline),
   ];
   String _topic = 'Suggestion';
+  bool _sending = false;
 
-  static final _emailRegex = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
 
   @override
   void dispose() {
@@ -46,7 +50,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_sending) return;
     final message = _message.text.trim();
     final phone = _phone.text.trim();
     final email = _email.text.trim();
@@ -55,13 +60,12 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     setState(() {
       _error = message.isEmpty ? 'Please enter a message' : null;
       if (widget.requireContact) {
-        final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
         _phoneError = phone.isEmpty
             ? 'Phone is required'
-            : (digits.length < 7 ? 'Enter a valid phone number' : null);
+            : (Validators.isPhone(phone) ? null : 'Enter a valid phone number');
         _emailError = email.isEmpty
             ? 'Email is required'
-            : (_emailRegex.hasMatch(email) ? null : 'Enter a valid email');
+            : (Validators.isEmail(email) ? null : 'Enter a valid email');
       } else {
         _phoneError = null;
         _emailError = null;
@@ -69,6 +73,34 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       ok = _error == null && _phoneError == null && _emailError == null;
     });
     if (!ok) return;
+
+    // Email the message to the support inbox so it actually reaches the team.
+    final user = ref.read(currentUserProvider);
+    final replyTo = widget.requireContact ? email : (user?.email ?? '');
+    setState(() => _sending = true);
+    try {
+      await const EmailService().send(
+        to: AppEnv.supportEmails,
+        subject: '[${widget.title}] $_topic — ${user?.displayBusinessName ?? 'PVG App user'}',
+        replyTo: Validators.isEmail(replyTo) ? replyTo : null,
+        body: 'Type: ${widget.title}\n'
+            'Topic: $_topic\n'
+            'Studio: ${user?.displayBusinessName ?? '-'}\n'
+            'Account email: ${user?.email ?? '-'}\n'
+            'Account phone: ${user?.phone ?? '-'}\n'
+            '${widget.requireContact ? 'Contact phone: $phone\nContact email: $email\n' : ''}'
+            '\n$message\n',
+      );
+    } on EmailException catch (e) {
+      if (mounted) {
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _sending = false);
 
     ref.read(feedbackProvider.notifier).submit(
           name: '',
@@ -148,7 +180,11 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
             ),
           ),
           AppSpacing.gapXl,
-          AppButton(label: 'Submit', icon: Icons.send, onPressed: _submit),
+          AppButton(
+              label: 'Submit',
+              icon: Icons.send,
+              onPressed: _submit,
+              loading: _sending),
         ],
       ),
     );
@@ -164,7 +200,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primaryLight : theme.colorScheme.surface,
+          color: selected ? AppColors.tintOf(context) : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: selected ? AppColors.primary : theme.colorScheme.outline,

@@ -6,9 +6,13 @@ import '../../models/order.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../providers/payment_provider.dart';
+import '../../services/billing_service.dart';
+import '../settings/upgrade_pro_screen.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/format.dart';
+import '../../utils/validators.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_section_title.dart';
 import '../../widgets/common/service_tag.dart';
@@ -20,7 +24,18 @@ Future<void> showNewBookingSheet(
   BuildContext context,
   DateTime date, {
   Order? order,
-}) {
+}) async {
+  // Free plan: [kFreeBookingLimit] bookings. An active Pro plan is unlimited.
+  if (order == null) {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final isPro = container.read(proProvider).isPro;
+    final used = container.read(orderProvider.notifier).bookingsCreated;
+    if (!isPro && used >= kFreeBookingLimit) {
+      await _showLimitReached(context);
+      return;
+    }
+  }
+  if (!context.mounted) return;
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -31,6 +46,30 @@ Future<void> showNewBookingSheet(
     ),
   );
 }
+
+Future<void> _showLimitReached(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Free limit reached'),
+        content: const Text(
+            'The free plan includes $kFreeBookingLimit bookings. Upgrade to '
+            'Pro for unlimited bookings while your plan is active.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Not now'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const UpgradeProScreen()));
+            },
+            child: const Text('Upgrade to Pro'),
+          ),
+        ],
+      ),
+    );
 
 class NewBookingForm extends ConsumerStatefulWidget {
   final DateTime initialDate;
@@ -185,6 +224,10 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
       setState(() => _error = 'Customer number is required');
       return;
     }
+    if (!Validators.isPhone(_phone.text)) {
+      setState(() => _error = 'Enter a valid customer number');
+      return;
+    }
     if (_events.any((e) => e.types.isEmpty)) {
       setState(() => _error = 'Select a category for each event');
       return;
@@ -195,22 +238,27 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
       return;
     }
     final advance = double.tryParse(_advanceAmount.text.trim()) ?? 0;
+    if (advance < 0) {
+      setState(() => _error = 'Advance cannot be negative');
+      return;
+    }
     if (advance > total) {
       setState(() => _error = 'Advance cannot exceed the total amount');
       return;
     }
+    if (_isEdit) {
+      // Payments already recorded on this booking (besides the advance).
+      final received = ref
+          .read(paymentProvider.notifier)
+          .totalForOrder(widget.existing!.id);
+      if (advance + received > total) {
+        setState(() => _error =
+            'Total cannot be less than the amount already paid (${Fmt.money(advance + received)})');
+        return;
+      }
+    }
 
-    // Resolve the customer: reuse an existing match by phone or name, else create.
-    final name = _name.text.trim();
-    final phone = _phone.text.trim();
-    final existing = ref.read(customerProvider).where((c) {
-      if (phone.isNotEmpty && c.phone.trim() == phone) return true;
-      return c.name.trim().toLowerCase() == name.toLowerCase() &&
-          (phone.isEmpty || c.phone.trim() == phone);
-    }).toList();
-    final customer = existing.isNotEmpty
-        ? existing.first
-        : ref.read(customerProvider.notifier).add(name: name, phone: phone);
+    final customer = _resolveCustomer(_name.text.trim(), _phone.text.trim());
 
     final events = _events
         .map((e) => EventItem(
@@ -263,6 +311,37 @@ class _NewBookingFormState extends ConsumerState<NewBookingForm> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(_isEdit ? 'Booking updated' : 'Booking created')),
     );
+  }
+
+  /// Finds the customer for this booking by phone number (formatting ignored).
+  /// When editing, the booking's own customer is updated in place rather than
+  /// a new customer being created; if the number now belongs to another
+  /// customer the booking moves to them, and the old record is removed once it
+  /// has no bookings left.
+  Customer _resolveCustomer(String name, String phone) {
+    final customers = ref.read(customerProvider.notifier);
+    final original =
+        _isEdit ? customers.byId(widget.existing!.customerId) : null;
+
+    final match = customers.findByPhone(phone, exceptId: original?.id);
+    if (match != null) {
+      if (original != null) {
+        final stillUsed = ref
+            .read(orderProvider.notifier)
+            .forCustomer(original.id)
+            .any((o) => o.id != widget.existing!.id);
+        if (!stillUsed) customers.remove(original.id);
+      }
+      return match;
+    }
+    if (original != null) {
+      original
+        ..name = name
+        ..phone = phone;
+      customers.update(original);
+      return original;
+    }
+    return customers.add(name: name, phone: phone);
   }
 
   @override
@@ -642,7 +721,7 @@ class _ServiceChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primaryLight : theme.colorScheme.surface,
+          color: selected ? AppColors.tintOf(context) : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
               color: selected ? AppColors.primary : theme.colorScheme.outline),

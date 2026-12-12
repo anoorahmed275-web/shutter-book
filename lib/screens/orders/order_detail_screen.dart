@@ -7,7 +7,6 @@ import '../../providers/auth_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/payment_provider.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../utils/contact_launcher.dart';
@@ -161,12 +160,9 @@ class OrderDetailScreen extends ConsumerWidget {
                             shape: const CircleBorder(),
                             child: InkWell(
                               customBorder: const CircleBorder(),
-                              onTap: () => launchWhatsApp(
-                                context,
-                                customer!.phone,
-                                text: _invoiceText(
-                                    ref, order, customer, payments),
-                              ),
+                              // Just opens the customer's chat, no message.
+                              onTap: () =>
+                                  launchWhatsApp(context, customer!.phone),
                               child: const Padding(
                                 padding: EdgeInsets.all(8),
                                 child: WhatsAppIcon(size: 20),
@@ -277,9 +273,7 @@ class OrderDetailScreen extends ConsumerWidget {
                       ),
                       icon: const Icon(Icons.check_circle_outline, size: 18),
                       label: const Text('Mark as Completed'),
-                      onPressed: () => ref
-                          .read(orderProvider.notifier)
-                          .updateStatus(order.id, PipelineStatus.delivered),
+                      onPressed: () => _confirmComplete(context, ref, order),
                     ),
                   ),
                 ],
@@ -345,8 +339,8 @@ class OrderDetailScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
+                  decoration: BoxDecoration(
+                    color: AppColors.tintOf(context),
                     borderRadius: AppRadius.mdAll,
                   ),
                   child: Column(
@@ -390,9 +384,10 @@ class OrderDetailScreen extends ConsumerWidget {
                         label: const Text('Download Invoice'),
                         onPressed: () => downloadAndOpenInvoice(
                           context,
-                          ref.read(apiClientProvider),
-                          orderId: order.id,
-                          orderCode: order.orderCode,
+                          order: order,
+                          customer: customer,
+                          payments: payments,
+                          studio: ref.read(currentUserProvider),
                         ),
                       ),
                     ),
@@ -402,11 +397,12 @@ class OrderDetailScreen extends ConsumerWidget {
                       borderRadius: AppRadius.mdAll,
                       child: InkWell(
                         borderRadius: AppRadius.mdAll,
-                        onTap: () => shareInvoice(
+                        onTap: () => sendInvoiceOnWhatsApp(
                           context,
-                          ref.read(apiClientProvider),
-                          orderId: order.id,
-                          orderCode: order.orderCode,
+                          order: order,
+                          customer: customer,
+                          payments: payments,
+                          studio: ref.read(currentUserProvider),
                           message: _invoiceText(ref, order, customer, payments),
                         ),
                         child: const Padding(
@@ -425,13 +421,43 @@ class OrderDetailScreen extends ConsumerWidget {
     );
   }
 
+  void _confirmComplete(BuildContext context, WidgetRef ref, Order order) {
+    final paid = _paidFor(order, ref.read(paymentProvider));
+    final due = order.totalAmount - paid;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mark as completed?'),
+        content: Text(due > 0
+            ? 'This booking still has a balance of ${Fmt.money(due)}. '
+                'Mark it as completed anyway?'
+            : 'This booking will move to Completed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              ref
+                  .read(orderProvider.notifier)
+                  .updateStatus(order.id, PipelineStatus.delivered);
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Mark Completed'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _confirmDelete(BuildContext context, WidgetRef ref, Order order) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Delete booking?'),
         content: const Text(
-            'This booking and its payment records will be removed. This cannot be undone.'),
+            'This booking and its payment records will be moved to the Recycle Bin. You can restore them within 30 days.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),

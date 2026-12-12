@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_spacing.dart';
+import '../../utils/validators.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_section_title.dart';
 import 'login_screen.dart';
@@ -44,8 +44,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  /// Validates the details form, creates the account on the backend (which
-  /// seeds categories and emails an OTP), then moves to the OTP step.
+  /// Validates the details form, holds the new account, then moves to the
+  /// OTP step. The account is saved once the code is verified.
   Future<void> _submit() async {
     if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
@@ -68,7 +68,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         _otp.clear();
         _otpStage = true;
       });
-    } on ApiException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.message)));
@@ -76,8 +76,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Network error. Is the server running?')),
+          const SnackBar(content: Text('Something went wrong. Try again.')),
         );
       }
     } finally {
@@ -85,7 +84,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  /// Verifies the email OTP against the backend (DEBUG accepts 1234).
+  /// Verifies the emailed OTP and saves the account.
   Future<void> _verifyOtp() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -99,11 +98,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
-    } on ApiException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) setState(() => _otpError = e.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _otpError = 'Network error. Try again.');
+        setState(() => _otpError = 'Something went wrong. Try again.');
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -148,18 +147,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.name, optional: true),
           AppSpacing.gapLg,
           const AppSectionTitle('Account'),
-          _field(_email, 'Email', keyboardType: TextInputType.emailAddress),
+          _field(_email, 'Email',
+              keyboardType: TextInputType.emailAddress,
+              validator: Validators.email),
           AppSpacing.gapMd,
-          _field(_phone, 'Phone', keyboardType: TextInputType.phone),
+          _field(_phone, 'Phone',
+              keyboardType: TextInputType.phone,
+              validator: Validators.phone),
           AppSpacing.gapMd,
-          _field(_password, 'Password', obscure: true),
+          _field(_password, 'Password',
+              obscure: true, validator: Validators.password),
           AppSpacing.gapMd,
           _field(_confirm, 'Confirm Password', obscure: true, validator: (v) {
+            if (v == null || v.isEmpty) return 'This field is required';
             if (v != _password.text) return 'Passwords do not match';
             return null;
           }),
           AppSpacing.gapXl,
-          AppButton(label: 'Register', onPressed: _submit),
+          AppButton(label: 'Register', onPressed: _submit, loading: _busy),
           AppSpacing.gapMd,
           TextButton(
             onPressed: () => Navigator.of(context).pushReplacement(
@@ -172,7 +177,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  /// Email-verification step. Prototype code is 1234.
+  /// Email-verification step: the code was emailed by [AuthRepository.register].
   Widget _buildOtpStage(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
@@ -191,23 +196,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        Text('(Prototype mode: the code is 1234)',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(fontStyle: FontStyle.italic)),
         AppSpacing.gapLg,
         TextField(
           controller: _otp,
           keyboardType: TextInputType.number,
-          maxLength: 4,
-          decoration: const InputDecoration(labelText: 'OTP', hintText: '1234'),
+          maxLength: kRegisterOtpLength,
+          decoration: const InputDecoration(labelText: 'OTP'),
         ),
         if (_otpError != null) ...[
           const SizedBox(height: 8),
           Text(_otpError!, style: const TextStyle(color: Colors.red)),
         ],
         AppSpacing.gapMd,
-        AppButton(label: 'Verify & Create Account', onPressed: _verifyOtp),
+        AppButton(
+            label: 'Verify & Create Account',
+            onPressed: _verifyOtp,
+            loading: _busy),
         AppSpacing.gapMd,
         TextButton(
           onPressed: () => setState(() => _otpStage = false),

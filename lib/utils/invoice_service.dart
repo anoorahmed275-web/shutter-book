@@ -1,7 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../services/api_client.dart';
+import '../models/customer.dart';
+import '../models/order.dart';
+import '../models/payment.dart';
+import '../models/user.dart';
+import 'contact_launcher.dart';
+import 'invoice_pdf.dart';
+import 'validators.dart';
 // Platform-specific save/share: browser download on web, file + viewer/share
 // sheet on mobile/desktop.
 import 'pdf_saver_io.dart' if (dart.library.js_interop) 'pdf_saver_web.dart'
@@ -13,30 +19,31 @@ String _short(Object e) {
   return s.length > 140 ? '${s.substring(0, 140)}…' : s;
 }
 
-/// Fetches the backend-generated invoice PDF and returns (bytes, filename).
-/// Throws with a clear message on network/API failure or a non-PDF response.
-Future<(Uint8List, String)> _fetchInvoice(
-    ApiClient api, String orderId, String orderCode) async {
-  final bytes = await api.getBytes('/orders/$orderId/invoice/');
-  if (bytes.length < 5 ||
-      bytes[0] != 0x25 || // %
-      bytes[1] != 0x50 || // P
-      bytes[2] != 0x44 || // D
-      bytes[3] != 0x46) {
-    // F
-    throw Exception('Server did not return a PDF (${bytes.length} bytes)');
-  }
-  final safeCode = orderCode.isEmpty ? orderId : orderCode;
+/// Generates the invoice PDF on the device and returns (bytes, filename).
+Future<(Uint8List, String)> _buildInvoice(
+  Order order,
+  Customer? customer,
+  List<Payment> payments,
+  User? studio,
+) async {
+  final bytes = await InvoicePdf.build(
+    order: order,
+    customer: customer,
+    payments: payments,
+    studio: studio,
+  );
+  final safeCode = order.orderCode.isEmpty ? order.id : order.orderCode;
   return (bytes, 'Invoice-$safeCode.pdf');
 }
 
-/// Downloads the invoice — opens it in the device viewer (mobile) or triggers a
-/// browser download (web).
+/// Creates the invoice and opens it in the device viewer (mobile) or triggers
+/// a browser download (web).
 Future<void> downloadAndOpenInvoice(
-  BuildContext context,
-  ApiClient api, {
-  required String orderId,
-  required String orderCode,
+  BuildContext context, {
+  required Order order,
+  required Customer? customer,
+  required List<Payment> payments,
+  required User? studio,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   messenger.showSnackBar(const SnackBar(content: Text('Preparing invoice…')));
@@ -44,11 +51,11 @@ Future<void> downloadAndOpenInvoice(
   Uint8List bytes;
   String filename;
   try {
-    (bytes, filename) = await _fetchInvoice(api, orderId, orderCode);
+    (bytes, filename) = await _buildInvoice(order, customer, payments, studio);
   } catch (e) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(content: Text('Download failed: ${_short(e)}')),
+      SnackBar(content: Text('Could not create the invoice: ${_short(e)}')),
     );
     return;
   }
@@ -63,12 +70,54 @@ Future<void> downloadAndOpenInvoice(
   }
 }
 
+/// Sends the invoice PDF straight to the customer's WhatsApp chat.
+Future<void> sendInvoiceOnWhatsApp(
+  BuildContext context, {
+  required Order order,
+  required Customer? customer,
+  required List<Payment> payments,
+  required User? studio,
+  String? message,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final phone = customer?.phone ?? '';
+  if (!Validators.isPhone(phone)) {
+    messenger.showSnackBar(SnackBar(
+        content: Text(phone.trim().isEmpty
+            ? 'No phone number'
+            : 'This phone number is not valid')));
+    return;
+  }
+  messenger.showSnackBar(const SnackBar(content: Text('Preparing invoice…')));
+  Uint8List bytes;
+  String filename;
+  try {
+    (bytes, filename) = await _buildInvoice(order, customer, payments, studio);
+  } catch (e) {
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not create the invoice: ${_short(e)}')),
+    );
+    return;
+  }
+  messenger.hideCurrentSnackBar();
+  try {
+    await saver.sharePdfToWhatsApp(
+        filename, bytes, whatsAppNumber(phone), message);
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not open WhatsApp: ${_short(e)}')),
+    );
+  }
+}
+
 /// Shares the invoice PDF via the OS share sheet (mobile) or downloads it (web).
 Future<void> shareInvoice(
-  BuildContext context,
-  ApiClient api, {
-  required String orderId,
-  required String orderCode,
+  BuildContext context, {
+  required Order order,
+  required Customer? customer,
+  required List<Payment> payments,
+  required User? studio,
   String? message,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -77,11 +126,11 @@ Future<void> shareInvoice(
   Uint8List bytes;
   String filename;
   try {
-    (bytes, filename) = await _fetchInvoice(api, orderId, orderCode);
+    (bytes, filename) = await _buildInvoice(order, customer, payments, studio);
   } catch (e) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(content: Text('Download failed: ${_short(e)}')),
+      SnackBar(content: Text('Could not create the invoice: ${_short(e)}')),
     );
     return;
   }

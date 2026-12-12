@@ -61,7 +61,7 @@ class Payment extends HiveObject {
         note: json['note'] as String?,
       );
 
-  /// Payload for POST /payments/.
+  /// Backup payload.
   Map<String, dynamic> toJson() => {
         'id': id,
         'orderId': orderId,

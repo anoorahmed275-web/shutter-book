@@ -1,6 +1,6 @@
-# ShutterBook — UI Specification (Flutter → HTML/CSS)
+# PVG App — UI Specification (Flutter → HTML/CSS)
 
-> Reference spec for recreating the ShutterBook Flutter UI as HTML/CSS.
+> Reference spec for recreating the PVG App Flutter UI as HTML/CSS.
 > Brand identity: **Purple + White**. Offline studio-booking / pipeline manager.
 > Mobile-first (single phone-width column). Material 3 under the hood.
 >
@@ -193,13 +193,13 @@ Coordinate note: padding written as `LTRB` = left, top, right, bottom. All numbe
 ### C1. Splash (`splash_screen.dart`)
 - **Layout**: full-screen `--primary` background, centered column (min height).
 - Circle avatar r=40 white bg → camera icon `Icons.camera_alt_rounded 40 --primary`.
-- gap 18 → "ShutterBook" (heading serif, **30**, white) → gap 6 → "Photography Studio Manager" (**13**, `--primary-light`).
+- gap 18 → "PVG App" (heading serif, **30**, white) → gap 6 → "Photography Studio Manager" (**13**, `--primary-light`).
 - No shadows; purely centered. Responsive = flex-center on viewport.
 
 ### C2. Login (`auth/login_screen.dart`)
 - **Layout**: SafeArea → padding `24h / 16v` → `Form` → scrollable list.
 - Top spacer 40 → centered circle avatar r=36 (`--primary` bg, white camera icon 34) → gap 16
-  → "ShutterBook" `headlineMedium` → gap 4 → "Welcome back to your studio" `bodySmall` → gap 32.
+  → "PVG App" `headlineMedium` → gap 4 → "Welcome back to your studio" `bodySmall` → gap 32.
 - Field: **Email or Phone** (prefix `person_outline 20`). gap 12.
 - Field: **Password** (prefix `lock_outline 20`, suffix visibility toggle `visibility(_off)_outlined`, obscured).
 - Optional inline error text `--danger` (gap 8 above) — "Invalid credentials. Please try again."
@@ -335,7 +335,7 @@ Coordinate note: padding written as `LTRB` = left, top, right, bottom. All numbe
 
 ### C17. Upgrade to Pro (`settings/upgrade_pro_screen.dart`)
 - **AppBar** "Upgrade to Pro". ListView padding 20.
-- **Hero** (`Container`, radius 20, **gradient** `--primary → --primary-dark` topLeft→bottomRight, padding 24): centered column [ circle avatar r=32 white bg + `workspace_premium 34 --primary`; gap12; "ShutterBook Pro" `24/w700` white; gap4; "Everything you need to run a busy studio" `--primary-light` centered ]. gap 24.
+- **Hero** (`Container`, radius 20, **gradient** `--primary → --primary-dark` topLeft→bottomRight, padding 24): centered column [ circle avatar r=32 white bg + `workspace_premium 34 --primary`; gap12; "PVG App Pro" `24/w700` white; gap4; "Everything you need to run a busy studio" `--primary-light` centered ]. gap 24.
 - "What you get" `titleMedium` → gap 8 → **5 benefit rows** (each vertical pad 8): circle avatar r=20 (`--primary-light` bg + `--primary` icon 20) + gap-w14 + expanded column(title `titleMedium`, desc `bodySmall`):
   1. Cloud Backup & Sync (`cloud_done_outlined`), 2. Invoices & Reports (`picture_as_pdf_outlined`), 3. Team Access (`groups_outlined`), 4. Automated Reminders (`sms_outlined`), 5. Advanced Branding (`palette_outlined`).
 - gap 24 → **Upgrade to Pro** button (`workspace_premium`) → gap 8 → centered "No payment is taken in this prototype." `bodySmall`. Tap ⇒ "Coming Soon" dialog.

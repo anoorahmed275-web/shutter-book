@@ -50,5 +50,6 @@ class FeedbackEntry extends HiveObject {
         'contact': contact,
         'subject': subject,
         'message': message,
+        'createdAt': createdAt.toUtc().toIso8601String(),
       };
 }

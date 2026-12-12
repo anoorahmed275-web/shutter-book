@@ -41,8 +41,12 @@ class AppTheme {
       brightness: brightness,
       primary: AppColors.primary,
       onPrimary: AppColors.white,
-      primaryContainer: AppColors.primaryLight,
-      onPrimaryContainer: AppColors.primaryDark,
+      primaryContainer: brightness == Brightness.light
+          ? AppColors.primaryLight
+          : AppColors.primaryLightDark,
+      onPrimaryContainer: brightness == Brightness.light
+          ? AppColors.primaryDark
+          : AppColors.primaryLight,
       secondary: AppColors.primaryDark,
       onSecondary: AppColors.white,
       error: AppColors.danger,

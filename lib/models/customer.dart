@@ -30,8 +30,8 @@ class Customer extends HiveObject {
         notes: json['notes'] as String?,
       );
 
-  /// Payload for POST/PATCH /customers/. `id` is included so records created
-  /// offline keep the same UUID on the server.
+  /// Backup payload. `id` is included so records keep the same UUID when a
+  /// backup is imported on another device.
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,

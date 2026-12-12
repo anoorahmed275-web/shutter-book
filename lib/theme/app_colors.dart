@@ -13,6 +13,16 @@ class AppColors {
   static const Color primary = Color(0xFF6C4AB6);
   static const Color primaryDark = Color(0xFF4B2E83);
   static const Color primaryLight = Color(0xFFEEE8FA);
+
+  /// Dark-theme counterpart of [primaryLight]: a deep purple tint, so purple
+  /// icons stay visible and default (light) text on it stays readable.
+  static const Color primaryLightDark = Color(0xFF2E2442);
+
+  /// [primaryLight] in light mode, [primaryLightDark] in dark mode.
+  static Color tintOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? primaryLightDark
+          : primaryLight;
   static const Color white = Color(0xFFFFFFFF);
 
   // --- Light surfaces ---

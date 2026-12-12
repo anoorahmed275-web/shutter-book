@@ -25,6 +25,12 @@ Future<void> savePdf(String filename, Uint8List bytes) async {
   _download(filename, bytes);
 }
 
+/// Web cannot attach files to WhatsApp; download the PDF instead.
+Future<void> sharePdfToWhatsApp(
+    String filename, Uint8List bytes, String phone, String? text) async {
+  _download(filename, bytes);
+}
+
 /// Web has no reliable file-share to WhatsApp; download the PDF instead.
 Future<void> sharePdf(String filename, Uint8List bytes, String? text) async {
   _download(filename, bytes);

@@ -51,20 +51,6 @@ Future<void> initHive() async {
   await _seedCategoriesIfEmpty();
 }
 
-/// Clears every per-owner data box (used on logout) so a different account
-/// signing in on the same device never sees the previous owner's cached data.
-/// The settings box (theme, notifications) is intentionally preserved.
-Future<void> clearDataBoxes() async {
-  await Future.wait([
-    Hive.box<User>(HiveBoxes.users).clear(),
-    Hive.box<Customer>(HiveBoxes.customers).clear(),
-    Hive.box<Order>(HiveBoxes.orders).clear(),
-    Hive.box<Payment>(HiveBoxes.payments).clear(),
-    Hive.box<Category>(HiveBoxes.categories).clear(),
-    Hive.box<FeedbackEntry>(HiveBoxes.feedback).clear(),
-  ]);
-}
-
 /// First-run seed: populates the category store from the default palette so the
 /// app has sensible event types out of the box. Never overwrites existing data.
 Future<void> _seedCategoriesIfEmpty() async {

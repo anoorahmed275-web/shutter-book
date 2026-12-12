@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/app_config_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../providers/sync_provider.dart';
-import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../widgets/common/app_button.dart';
@@ -44,18 +42,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final user = await repo.login(_identifier.text.trim(), _password.text);
       ref.read(sessionProvider.notifier).login(user.id);
-      // Pull this owner's data into the local mirror before showing the app.
-      await syncAllData(ref);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const MainShell()),
       );
-    } on ApiException catch (e) {
+    } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Network error. Is the server running?');
-      }
+      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

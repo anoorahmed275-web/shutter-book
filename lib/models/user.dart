@@ -49,17 +49,28 @@ class User extends HiveObject {
           ? businessName!.trim()
           : name;
 
-  /// Builds a User from the backend `/auth/me` or login `user` payload.
-  /// The backend never returns a password hash, so it is left blank (the
-  /// hash is unused once auth goes through the API).
+  /// Builds a User from a backup file entry.
   factory User.fromJson(Map<String, dynamic> json) => User(
         id: json['id'] as String,
         name: (json['name'] as String?) ?? '',
         email: (json['email'] as String?) ?? '',
         phone: (json['phone'] as String?) ?? '',
-        passwordHash: '',
+        passwordHash: (json['passwordHash'] as String?) ?? '',
         businessName: json['businessName'] as String?,
         address: json['address'] as String?,
         logoPath: json['logoPath'] as String?,
       );
+
+  /// Backup payload. Includes the password hash so the same login works on
+  /// the device the backup is imported into.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'passwordHash': passwordHash,
+        'businessName': businessName,
+        'address': address,
+        'logoPath': logoPath,
+      };
 }

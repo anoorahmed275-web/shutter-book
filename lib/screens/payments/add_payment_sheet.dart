@@ -117,7 +117,7 @@ class _AddPaymentFormState extends ConsumerState<_AddPaymentForm> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.primaryLight,
+              color: AppColors.tintOf(context),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
