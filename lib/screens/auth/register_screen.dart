@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/logo_storage.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common/app_button.dart';
 import '../../widgets/common/app_section_title.dart';
+import '../../widgets/common/studio_logo.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -23,13 +25,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  final _otp = TextEditingController();
   bool _obscure = true;
-
-  /// Two-step flow: false = details form, true = email OTP verification.
-  bool _otpStage = false;
   bool _busy = false;
-  String? _otpError;
+
+  /// Logo copied into app storage; kept once the account is created.
+  String? _logoPath;
+  bool _registered = false;
 
   @override
   void dispose() {
@@ -40,12 +41,37 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
-    _otp.dispose();
+    // Picked but never used: don't leave the copy behind.
+    if (!_registered) LogoStorage.delete(_logoPath);
     super.dispose();
   }
 
-  /// Validates the details form, holds the new account, then moves to the
-  /// OTP step. The account is saved once the code is verified.
+  Future<void> _pickLogo() async {
+    try {
+      final dest = await LogoStorage.pickAndStore();
+      if (dest == null) return;
+      if (!mounted) {
+        await LogoStorage.delete(dest);
+        return;
+      }
+      final old = _logoPath;
+      setState(() => _logoPath = dest);
+      await LogoStorage.delete(old);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not add the logo')));
+      }
+    }
+  }
+
+  void _removeLogo() {
+    final old = _logoPath;
+    setState(() => _logoPath = null);
+    LogoStorage.delete(old);
+  }
+
+  /// Validates the details form and saves the new account.
   Future<void> _submit() async {
     if (_busy) return;
     if (!_formKey.currentState!.validate()) return;
@@ -61,13 +87,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         password: _password.text,
         businessName: _businessName.text.trim(),
         address: _address.text.trim().isEmpty ? null : _address.text.trim(),
+        logoPath: _logoPath,
       );
+      _registered = true;
       if (!mounted) return;
-      setState(() {
-        _otpError = null;
-        _otp.clear();
-        _otpStage = true;
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Account created — please log in')),
+      );
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
     } on AuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -84,31 +113,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
   }
 
-  /// Verifies the emailed OTP and saves the account.
-  Future<void> _verifyOtp() async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    final repo = ref.read(authRepositoryProvider);
-    try {
-      await repo.verifyOtp(_email.text.trim(), _otp.text.trim(), 'register');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Email verified — please log in')),
-      );
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-      );
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _otpError = e.message);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _otpError = 'Something went wrong. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -116,7 +120,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: _otpStage ? _buildOtpStage(context) : _buildForm(context),
+          child: _buildForm(context),
         ),
       ),
     );
@@ -133,6 +137,36 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SizedBox(height: 4),
           Text('This information appears in your app header.',
               style: Theme.of(context).textTheme.bodySmall),
+          AppSpacing.gapLg,
+          Center(
+            child: GestureDetector(
+              onTap: _pickLogo,
+              child: StudioLogo(
+                logoPath: _logoPath,
+                businessName: _businessName.text,
+                size: 84,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: _pickLogo,
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: Text(_logoPath == null
+                    ? 'Add Logo (optional)'
+                    : 'Change Logo'),
+              ),
+              if (_logoPath != null)
+                TextButton.icon(
+                  onPressed: _removeLogo,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Remove'),
+                ),
+            ],
+          ),
           AppSpacing.gapLg,
           const AppSectionTitle('Business details'),
           _field(_businessName, 'Business / Studio Name',
@@ -174,50 +208,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  /// Email-verification step: the code was emailed by [AuthRepository.register].
-  Widget _buildOtpStage(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView(
-      children: [
-        const SizedBox(height: 8),
-        Text('Verify your email', style: theme.textTheme.headlineSmall),
-        const SizedBox(height: 4),
-        Text.rich(
-          TextSpan(
-            style: theme.textTheme.bodySmall,
-            children: [
-              const TextSpan(text: 'Enter the 4-digit code sent to '),
-              TextSpan(
-                  text: _email.text.trim(),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
-        AppSpacing.gapLg,
-        TextField(
-          controller: _otp,
-          keyboardType: TextInputType.number,
-          maxLength: kRegisterOtpLength,
-          decoration: const InputDecoration(labelText: 'OTP'),
-        ),
-        if (_otpError != null) ...[
-          const SizedBox(height: 8),
-          Text(_otpError!, style: const TextStyle(color: Colors.red)),
-        ],
-        AppSpacing.gapMd,
-        AppButton(
-            label: 'Verify & Create Account',
-            onPressed: _verifyOtp,
-            loading: _busy),
-        AppSpacing.gapMd,
-        TextButton(
-          onPressed: () => setState(() => _otpStage = false),
-          child: const Text('Back'),
-        ),
-      ],
     );
   }
 

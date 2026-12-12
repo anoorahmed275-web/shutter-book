@@ -13,12 +13,11 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
       _ForgotPasswordScreenState();
 }
 
-enum _Step { email, otp, newPassword }
+enum _Step { email, newPassword }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   _Step _step = _Step.email;
   final _email = TextEditingController();
-  final _otp = TextEditingController();
   final _newPassword = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
@@ -27,7 +26,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void dispose() {
     _email.dispose();
-    _otp.dispose();
     _newPassword.dispose();
     _confirm.dispose();
     super.dispose();
@@ -43,33 +41,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     setState(() => _busy = true);
     try {
       await ref.read(authRepositoryProvider).forgotPassword(_email.text.trim());
-      if (mounted) {
-        setState(() {
-          _error = null;
-          _otp.clear();
-          _step = _Step.otp;
-        });
-      }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Something went wrong. Try again.');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _submitOtp() async {
-    if (_busy) return;
-    if (_otp.text.trim().isEmpty) {
-      setState(() => _error = 'Enter the code sent to your email');
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      await ref
-          .read(authRepositoryProvider)
-          .verifyOtp(_email.text.trim(), _otp.text.trim(), 'reset');
       if (mounted) {
         setState(() {
           _error = null;
@@ -129,7 +100,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             children: [
               const SizedBox(height: 16),
               if (_step == _Step.email) ..._emailStep(),
-              if (_step == _Step.otp) ..._otpStep(),
               if (_step == _Step.newPassword) ..._newPasswordStep(),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -154,29 +124,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         const SizedBox(height: 20),
         ElevatedButton(
           onPressed: _submitEmail,
-          child: const SizedBox(
-              width: double.infinity,
-              child: Text('Verify', textAlign: TextAlign.center)),
-        ),
-      ];
-
-  List<Widget> _otpStep() => [
-        Text('Enter OTP', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        Text(
-          "Enter the 6-digit code sent to ${_email.text.trim()}",
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _otp,
-          keyboardType: TextInputType.number,
-          maxLength: kResetOtpLength,
-          decoration: const InputDecoration(labelText: 'OTP'),
-        ),
-        const SizedBox(height: 20),
-        ElevatedButton(
-          onPressed: _submitOtp,
           child: const SizedBox(
               width: double.infinity,
               child: Text('Verify', textAlign: TextAlign.center)),

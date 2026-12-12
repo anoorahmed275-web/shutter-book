@@ -19,10 +19,16 @@ class Category extends HiveObject {
   @HiveField(2)
   int colorValue;
 
+  /// When the category was created (ms since epoch); sets its list order.
+  /// Null for categories saved by older builds.
+  @HiveField(3)
+  int? createdAt;
+
   Category({
     required this.id,
     required this.name,
     required this.colorValue,
+    this.createdAt,
   });
 
   Color get color => Color(colorValue);
@@ -31,11 +37,13 @@ class Category extends HiveObject {
         id: json['id'] as String,
         name: (json['name'] as String?) ?? '',
         colorValue: (json['colorValue'] as num).toInt(),
+        createdAt: (json['createdAt'] as num?)?.toInt(),
       );
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'colorValue': colorValue,
+        if (createdAt != null) 'createdAt': createdAt,
       };
 }

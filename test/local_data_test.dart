@@ -14,36 +14,12 @@ import 'package:pvg_app/models/feedback_entry.dart';
 import 'package:pvg_app/models/order.dart';
 import 'package:pvg_app/models/payment.dart';
 import 'package:pvg_app/models/user.dart';
+import 'package:flutter/material.dart' show Colors;
 import 'package:pvg_app/providers/auth_provider.dart';
+import 'package:pvg_app/providers/category_provider.dart';
 import 'package:pvg_app/providers/hive_boxes.dart';
 import 'package:pvg_app/providers/order_provider.dart';
 import 'package:pvg_app/services/backup_service.dart';
-import 'package:pvg_app/services/otp_service.dart';
-
-/// Records the codes instead of emailing them.
-class FakeOtpService extends OtpService {
-  final Map<String, String> sent = {};
-  final Map<String, String> _codes = {};
-
-  @override
-  Future<void> send(
-      {required String email,
-      required String purpose,
-      required int length}) async {
-    final code = '9' * length;
-    sent['$purpose|${email.toLowerCase()}'] = code;
-    _codes['$purpose|${email.toLowerCase()}'] = code;
-  }
-
-  @override
-  bool verify(
-      {required String email, required String purpose, required String code}) {
-    final key = '$purpose|${email.toLowerCase()}';
-    if (_codes[key] != code) return false;
-    _codes.remove(key);
-    return true;
-  }
-}
 
 void main() {
   late Directory dir;
@@ -175,14 +151,12 @@ void main() {
   });
 
   group('Local auth', () {
-    test('register needs OTP, then login by email or phone', () async {
-      final otp = FakeOtpService();
-      final c = ProviderContainer(
-          overrides: [otpServiceProvider.overrideWithValue(otp)]);
+    test('register saves the account, then login by email or phone', () async {
+      final c = ProviderContainer();
       addTearDown(c.dispose);
       final auth = c.read(authRepositoryProvider);
 
-      // Invalid details are refused before any code is sent.
+      // Invalid details are refused.
       expect(
           () => auth.register(
               name: 'X', email: 'bademail', phone: '9876543210', password: 'secret12'),
@@ -201,11 +175,8 @@ void main() {
           email: 'Me@Studio.com',
           phone: '98765 43210',
           password: 'secret12');
-      // Not saved until verified.
-      expect(Hive.box<User>(HiveBoxes.users).isEmpty, isTrue);
-      expect(() => auth.verifyOtp('me@studio.com', '0000', 'register'),
-          throwsA(isA<AuthException>()));
-      await auth.verifyOtp('me@studio.com', '9999', 'register');
+      // Saved straight away.
+      expect(Hive.box<User>(HiveBoxes.users).length, 1);
 
       expect((await auth.login('me@studio.com', 'secret12')).name, 'Owner');
       expect((await auth.login('+91 9876543210', 'secret12')).name, 'Owner');
@@ -229,28 +200,18 @@ void main() {
           throwsA(isA<AuthException>()));
     });
 
-    test('password reset with the emailed reset code', () async {
-      final otp = FakeOtpService();
-      final c = ProviderContainer(
-          overrides: [otpServiceProvider.overrideWithValue(otp)]);
+    test('password reset for a known email', () async {
+      final c = ProviderContainer();
       addTearDown(c.dispose);
       final auth = c.read(authRepositoryProvider);
       await auth.register(
           name: 'O', email: 'o@s.com', phone: '9000000001', password: 'oldpass12');
-      await auth.verifyOtp('o@s.com', '9999', 'register');
 
       // Unknown email is refused at the first step.
       expect(() => auth.forgotPassword('nobody@x.com'),
           throwsA(isA<AuthException>()));
 
       await auth.forgotPassword('o@s.com');
-      expect(otp.sent['reset|o@s.com'], '999999');
-      // Not allowed before the code is verified.
-      expect(() => auth.resetPassword('o@s.com', 'newpass12'),
-          throwsA(isA<AuthException>()));
-      expect(() => auth.verifyOtp('o@s.com', '123456', 'reset'),
-          throwsA(isA<AuthException>()));
-      await auth.verifyOtp('o@s.com', '999999', 'reset');
       await auth.resetPassword('o@s.com', 'newpass12');
       await auth.login('o@s.com', 'newpass12');
       expect(() => auth.login('o@s.com', 'oldpass12'),
@@ -275,6 +236,29 @@ void main() {
       expect(stored.startsWith('pbkdf2\$'), isTrue);
       expect(verifyPassword('secret', stored), isTrue);
     });
+  });
+
+  test('categories keep one fixed order: defaults, custom, then Other',
+      () async {
+    final box = Hive.box<Category>(HiveBoxes.categories);
+    await box.clear();
+    await box.putAll({
+      'a': Category(id: 'a', name: 'Zeta', colorValue: 1, createdAt: 200),
+      'b': Category(id: 'b', name: 'Other', colorValue: 1), // older build
+      'c': Category(id: 'c', name: 'Alpha', colorValue: 1, createdAt: 100),
+      'd': Category(id: 'd', name: 'Haldi', colorValue: 1), // older build
+    });
+    final c = ProviderContainer();
+    addTearDown(c.dispose);
+    await box.putAll({
+      'e': Category(id: 'e', name: 'Mehandi', colorValue: 1, createdAt: 999),
+      'f': Category(id: 'f', name: 'Birthday', colorValue: 1),
+    });
+    expect(c.read(categoryNamesProvider),
+        ['Mehandi', 'Haldi', 'Birthday', 'Alpha', 'Zeta', 'Other']);
+    c.read(categoryProvider.notifier).add(name: 'New', color: Colors.red);
+    await Future<void>.delayed(Duration.zero);
+    expect(c.read(categoryNamesProvider).reversed.take(2), ['Other', 'New']);
   });
 
   test('booking codes continue past the highest used sequence', () async {

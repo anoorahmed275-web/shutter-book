@@ -16,7 +16,7 @@ class AppEnv {
   static const smtpUsername = String.fromEnvironment('SMTP_USERNAME');
   static const smtpPassword = String.fromEnvironment('SMTP_PASSWORD');
 
-  /// Address the OTP emails are sent from. Defaults to the SMTP username.
+  /// Address emails are sent from. Defaults to the SMTP username.
   static const _mailFromEmail = String.fromEnvironment('MAIL_FROM_EMAIL');
   static String get mailFromEmail =>
       _mailFromEmail.isNotEmpty ? _mailFromEmail : smtpUsername;

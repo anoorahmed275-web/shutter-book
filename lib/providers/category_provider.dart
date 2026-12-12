@@ -11,11 +11,38 @@ Box<Category> get _box => Hive.box<Category>(HiveBoxes.categories);
 /// Event categories + colours, stored on-device in Hive. The default
 /// categories are seeded on first launch (see `initHive`).
 class CategoryNotifier extends StateNotifier<List<Category>> {
-  CategoryNotifier() : super(_box.values.toList()) {
+  CategoryNotifier() : super(_sorted()) {
     _box.listenable().addListener(_refresh);
   }
 
-  void _refresh() => state = _box.values.toList();
+  void _refresh() => state = _sorted();
+
+  /// One fixed order everywhere (Settings, New Booking, filters): the default
+  /// categories in [AppColors.defaultCategoryColors] order, then the owner's
+  /// own categories by creation time, and "Other" always last.
+  static List<Category> _sorted() {
+    final defaults = AppColors.defaultCategoryColors.keys
+        .map((n) => n.toLowerCase())
+        .toList();
+    final otherRank = defaults.indexOf('other');
+    // Defaults before "Other" rank by position; custom ones sit just before
+    // "Other"; "Other" itself is last.
+    int rank(Category c) {
+      final i = defaults.indexOf(c.name.trim().toLowerCase());
+      if (i < 0) return otherRank;
+      return i == otherRank ? defaults.length : i;
+    }
+
+    return _box.values.toList()
+      ..sort((a, b) {
+        final r = rank(a).compareTo(rank(b));
+        if (r != 0) return r;
+        // Custom categories: by creation time; older builds' (no time) first.
+        final ac = a.createdAt ?? -1, bc = b.createdAt ?? -1;
+        if (ac != bc) return ac.compareTo(bc);
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+  }
 
   /// Whether another category already uses [name] (case-insensitive).
   bool nameTaken(String name, {String? exceptId}) {
@@ -29,6 +56,7 @@ class CategoryNotifier extends StateNotifier<List<Category>> {
       id: const Uuid().v4(),
       name: name.trim(),
       colorValue: color.toARGB32(),
+      createdAt: DateTime.now().millisecondsSinceEpoch,
     );
     _box.put(category.id, category);
     return category;

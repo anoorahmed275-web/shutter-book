@@ -93,13 +93,13 @@ flutter run
   written against the commonly-documented surface. If `pub get` resolves a
   version with renamed members, you'll get a handful of clear compile errors
   there — the Hive read/write logic around it doesn't change either way.
-- Login/Register/Forgot-Password are fully local: passwords are SHA-256
-  hashed and stored in Hive, and the "OTP" is hardcoded to `123456` per the
-  prototype spec (no real email is sent).
+- Login/Register/Forgot-Password are fully local: passwords are salted,
+  hashed and stored in Hive. There is no OTP step; email is only used to
+  send feedback and help messages to the admins.
 
 ## What's implemented
 
-All 9 screens from the spec: Splash, Register, Login, Forgot Password (OTP),
+All 9 screens from the spec: Splash, Register, Login, Forgot Password,
 Home dashboard (live stat cards with tap-through), Pipeline (drag-and-drop
 Kanban + tap-to-advance popup), Customers (inline expansion + Add Payment),
 Calendar (month view, tap-to-book, colored event tags, English/Kannada

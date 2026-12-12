@@ -57,11 +57,14 @@ Future<void> _seedCategoriesIfEmpty() async {
   final box = Hive.box<Category>(HiveBoxes.categories);
   if (box.isNotEmpty) return;
   const uuid = Uuid();
+  // Increasing timestamps keep the defaults in the order listed.
+  var createdAt = DateTime.now().millisecondsSinceEpoch;
   for (final entry in AppColors.defaultCategoryColors.entries) {
     final category = Category(
       id: uuid.v4(),
       name: entry.key,
       colorValue: entry.value.toARGB32(),
+      createdAt: createdAt++,
     );
     await box.put(category.id, category);
   }

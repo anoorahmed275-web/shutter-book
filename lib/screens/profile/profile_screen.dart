@@ -1,10 +1,7 @@
-import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/logo_storage.dart';
 import '../../theme/app_spacing.dart';
 import '../../utils/validators.dart';
 import '../../widgets/common/app_button.dart';
@@ -65,84 +62,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _snack(error);
       return;
     }
-    final repo = ref.read(authRepositoryProvider);
     setState(() => _sending = true);
     try {
-      // Changing the email requires verifying the new address with an OTP.
-      if (_email.text.trim().toLowerCase() != user.email.trim().toLowerCase()) {
-        await repo.sendEmailChangeOtp(_email.text.trim());
-        if (mounted) _showEmailOtpDialog();
-        return;
-      }
-      // Changing the password requires an OTP sent to the current email.
-      if (_newPassword.text.isNotEmpty) {
-        final sentTo = await repo.sendPasswordChangeOtp();
-        if (mounted) _showPasswordOtpDialog(sentTo);
-        return;
-      }
-    } on AuthException catch (e) {
-      if (mounted) _snack(e.message);
-      return;
+      await _commit();
     } finally {
       if (mounted) setState(() => _sending = false);
     }
-    _commit();
-  }
-
-  /// Password-change verification dialog; the code was emailed to [sentTo].
-  void _showPasswordOtpDialog(String sentTo) {
-    final otp = TextEditingController();
-    String? error;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialog) => AlertDialog(
-          title: const Text('Verify password change'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  'Enter the $kPasswordChangeOtpLength-digit code sent to '
-                  '$sentTo to confirm your new password',
-                  style: Theme.of(dialogContext).textTheme.bodySmall),
-              const SizedBox(height: 12),
-              TextField(
-                controller: otp,
-                keyboardType: TextInputType.number,
-                maxLength: kPasswordChangeOtpLength,
-                decoration: InputDecoration(
-                  labelText: 'OTP',
-                  errorText: error,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await ref
-                      .read(authRepositoryProvider)
-                      .verifyOtp(sentTo, otp.text.trim(), 'password_change');
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                  _commit();
-                } on AuthException catch (e) {
-                  setDialog(() => error = e.message);
-                } catch (_) {
-                  setDialog(() => error = 'Something went wrong. Try again.');
-                }
-              },
-              child: const Text('Verify'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Future<void> _commit() async {
@@ -175,81 +100,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  /// Email-change verification dialog; the code was emailed to the new address.
-  void _showEmailOtpDialog() {
-    final otp = TextEditingController();
-    String? error;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialog) => AlertDialog(
-          title: const Text('Verify your email'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  'Enter the $kEmailChangeOtpLength-digit code sent to '
-                  '${_email.text.trim()}',
-                  style: Theme.of(dialogContext).textTheme.bodySmall),
-              const SizedBox(height: 12),
-              TextField(
-                controller: otp,
-                keyboardType: TextInputType.number,
-                maxLength: kEmailChangeOtpLength,
-                decoration: InputDecoration(
-                  labelText: 'OTP',
-                  errorText: error,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                try {
-                  await ref.read(authRepositoryProvider).verifyOtp(
-                      _email.text.trim(), otp.text.trim(), 'email_change');
-                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                  _commit();
-                } on AuthException catch (e) {
-                  setDialog(() => error = e.message);
-                } catch (_) {
-                  setDialog(() => error = 'Something went wrong. Try again.');
-                }
-              },
-              child: const Text('Verify'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   /// Picks an image and keeps a copy in app storage as the studio logo.
   Future<void> _pickLogo() async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final result = await FilePicker.platform
-          .pickFiles(type: FileType.image, withData: false);
-      final src = result?.files.single.path;
-      if (src == null) return;
-      final dir = await getApplicationDocumentsDirectory();
-      final ext = src.contains('.') ? src.substring(src.lastIndexOf('.')) : '';
-      // New name each time so the image cache never shows the old logo.
-      final dest =
-          '${dir.path}/studio_logo_${DateTime.now().millisecondsSinceEpoch}$ext';
-      await File(src).copy(dest);
+      final dest = await LogoStorage.pickAndStore();
+      if (dest == null) return;
       final old = ref.read(currentUserProvider)?.logoPath;
       await ref.read(authRepositoryProvider).setLogo(dest);
-      if (old != null && old.isNotEmpty && old != dest) {
-        final f = File(old);
-        if (await f.exists()) await f.delete();
-      }
+      if (old != dest) await LogoStorage.delete(old);
       messenger.showSnackBar(const SnackBar(content: Text('Logo updated')));
     } catch (e) {
       messenger.showSnackBar(
@@ -257,9 +116,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
+  /// Removes the studio logo; the initial is shown again.
+  Future<void> _removeLogo() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final old = ref.read(currentUserProvider)?.logoPath;
+      await ref.read(authRepositoryProvider).setLogo(null);
+      await LogoStorage.delete(old);
+      messenger.showSnackBar(const SnackBar(content: Text('Logo removed')));
+    } catch (_) {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Could not remove the logo')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final hasLogo = (user?.logoPath ?? '').isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
@@ -278,15 +152,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Center(
-            child: GestureDetector(
-              onTap: _pickLogo,
-              child: Text(
-                  (user?.logoPath ?? '').isEmpty
-                      ? 'Tap to upload logo'
-                      : 'Tap to change logo',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: _pickLogo,
+                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                label: Text(hasLogo ? 'Change Logo' : 'Add Logo'),
+              ),
+              if (hasLogo)
+                TextButton.icon(
+                  onPressed: _removeLogo,
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Remove'),
+                ),
+            ],
           ),
           AppSpacing.gapXl,
           const AppSectionTitle('Business'),

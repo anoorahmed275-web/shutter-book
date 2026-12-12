@@ -19,7 +19,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           _para(theme,
               'No data is uploaded to any server. There is no account sync, no analytics, and no third-party sharing. Because everything is local, uninstalling the app or clearing its data will permanently remove your records.'),
           _para(theme,
-              'Any OTP or "sync" features shown in this prototype are simulated and do not send real emails or make network calls.'),
+              'Any "sync" features shown in this prototype are simulated and do not send real emails or make network calls.'),
           _para(theme,
               'When PVG App moves to a production release with cloud features, this policy will be updated to describe exactly what is stored and how it is protected.'),
           const SizedBox(height: 8),

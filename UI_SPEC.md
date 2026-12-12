@@ -216,9 +216,8 @@ Coordinate note: padding written as `LTRB` = left, top, right, bottom. All numbe
 - Validators: "This field is required", "Passwords do not match". Snackbars for duplicate / success.
 
 ### C4. Forgot Password (`auth/forgot_password_screen.dart`)
-- **AppBar** "Forgot Password". SafeArea → padding `24h / 16v` → list. 3-step state machine, initial gap 16.
+- **AppBar** "Forgot Password". SafeArea → padding `24h / 16v` → list. 2-step state machine, initial gap 16.
 - **Step Email**: "Enter your account email" `titleLarge` → gap16 → Email field → gap20 → full-width **Verify** button.
-- **Step OTP**: "Enter OTP" `titleLarge` → gap8 → "Enter the 6-digit code sent to {email}" `bodyMedium` → gap4 → "(Prototype mode: the code is 123456)" `bodySmall italic` → gap16 → OTP field (maxLength 6) → gap20 → **Verify**.
 - **Step New Password**: "Reset Password" `titleLarge` → gap16 → New Password → gap14 → Confirm Password → gap20 → **Reset Password**.
 - Optional error `--danger` (gap 12 above). Buttons are full-width elevated.
 
