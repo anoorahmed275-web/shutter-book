@@ -17,9 +17,13 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.pvg.app"
-    compileSdk = flutter.compileSdkVersion
+    // 37: required by flutter_local_notifications (compile-time only;
+    // targetSdk and minSdk are unchanged).
+    compileSdk = 37
 
     compileOptions {
+        // Required by flutter_local_notifications (scheduled reminders).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -81,4 +85,6 @@ flutter {
 dependencies {
     // FileProvider, used to hand invoice PDFs to WhatsApp (MainActivity.kt).
     implementation("androidx.core:core-ktx:1.13.1")
+    // Java 8+ APIs on older Android, needed by flutter_local_notifications.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

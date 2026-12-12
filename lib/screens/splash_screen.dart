@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/app_config_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/reminder_scheduler.dart';
 import '../theme/app_colors.dart';
 import '../widgets/common/app_logo.dart';
 import '../widgets/main_shell.dart';
@@ -31,6 +32,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
             activeUserId != null ? const MainShell() : const LoginScreen(),
       ),
     );
+    // Opened from a reminder: show that order on top of home.
+    if (activeUserId != null) ReminderScheduler.openPendingOrder();
   }
 
   @override

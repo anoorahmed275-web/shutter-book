@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/reminder_scheduler.dart';
 import '../../services/app_env.dart';
 import '../../theme/app_colors.dart';
 import '../auth/login_screen.dart';
@@ -67,8 +68,10 @@ class SettingsScreen extends ConsumerWidget {
                   ? 'Reminders & alerts are on'
                   : 'Reminders & alerts are off'),
               value: on,
-              onChanged: (v) =>
-                  ref.read(notificationsEnabledProvider.notifier).set(v),
+              onChanged: (v) {
+                ref.read(notificationsEnabledProvider.notifier).set(v);
+                if (v) ReminderScheduler.requestPermission();
+              },
             );
           }),
           _sectionLabel(context, 'Local data'),

@@ -23,17 +23,29 @@ class AppEnv {
   static const mailFromName =
       String.fromEnvironment('MAIL_FROM_NAME', defaultValue: 'PVG App');
 
-  /// Admin inboxes that receive Help & Support / Feedback messages.
-  /// Comma-separated in `.env`, e.g. SUPPORT_EMAILS=a@x.com,b@y.com
+  /// Admin inboxes that receive Help & Support / Feedback messages (never the
+  /// user). In `.env`, a list or a comma-separated string:
+  ///   "ADMIN_EMAILS": ["admin1@x.com", "admin2@y.com"]
+  ///   "ADMIN_EMAILS": "admin1@x.com,admin2@y.com"
+  /// The older key SUPPORT_EMAILS is still read if ADMIN_EMAILS is not set.
+  /// (Flutter passes a JSON list through as `[admin1@x.com, admin2@y.com]`.)
+  static const _adminEmails = String.fromEnvironment('ADMIN_EMAILS');
   static const _supportEmails = String.fromEnvironment('SUPPORT_EMAILS');
   static List<String> get supportEmails {
-    final list = _supportEmails
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
+    final list = parseEmailList(
+        _adminEmails.isNotEmpty ? _adminEmails : _supportEmails);
     return list.isNotEmpty ? list : [mailFromEmail];
   }
+
+  /// Splits a list/comma-separated value into unique, trimmed addresses,
+  /// ignoring brackets and quotes.
+  static List<String> parseEmailList(String raw) => raw
+      .replaceAll(RegExp(r'[\[\]"\x27]'), '')
+      .split(RegExp(r'[,;\s]+'))
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
 
   /// Android application id, used to build the Play Store link.
   static const androidAppId = String.fromEnvironment('ANDROID_APP_ID',

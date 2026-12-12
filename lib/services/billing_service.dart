@@ -16,6 +16,62 @@ import '../providers/hive_boxes.dart';
 /// update.
 const kProProductId = 'pvg_pro';
 
+/// FINAL Pro pricing (confirmed by the client, Dec 2026). These are set up in
+/// Play Console as one subscription, product id [kProProductId] = 'pvg_pro',
+/// with three base plans (Monetize → Products → Subscriptions → pvg_pro →
+/// Add base plan, "Auto-renewing"):
+///
+///   | Base plan id | Billing period | Price (INR) | Per month | vs monthly |
+///   |--------------|----------------|-------------|-----------|------------|
+///   | monthly      | 1 month (P1M)  | ₹20         | ₹20.00    | -          |
+///   | six-months   | 6 months (P6M) | ₹120        | ₹20.00    | no saving  |
+///   | yearly       | 1 year (P1Y)   | ₹149        | ₹12.42    | ~38% off   |
+///
+/// Notes:
+///  * The price shown to users always comes live from Google Play, not from
+///    these values, so Play Console must match this table. [kProPlans] is the
+///    reference copy (and the base plan ids the app expects).
+///  * Yearly saves ~38% (12 × ₹20 = ₹240 vs ₹149). Don't advertise a bigger
+///    figure such as "55%": Play can flag misleading pricing claims.
+///  * 6 months costs the same as 6 × monthly, so it should not be labelled
+///    as a saving.
+///  * Pro gives unlimited bookings while the plan is active; the free plan
+///    allows [kFreeBookingLimit] bookings.
+const kProPlans = <ProPlan>[
+  ProPlan(basePlanId: 'monthly', months: 1, priceInr: 20),
+  ProPlan(basePlanId: 'six-months', months: 6, priceInr: 120),
+  ProPlan(basePlanId: 'yearly', months: 12, priceInr: 149),
+];
+
+/// One Pro base plan in Play Console (reference pricing, see [kProPlans]).
+@immutable
+class ProPlan {
+  const ProPlan({
+    required this.basePlanId,
+    required this.months,
+    required this.priceInr,
+  });
+
+  /// Base plan id, exactly as created under the 'pvg_pro' subscription.
+  final String basePlanId;
+
+  /// Billing period in months (1, 6 or 12).
+  final int months;
+
+  /// Price in Indian rupees, as set in Play Console.
+  final int priceInr;
+
+  /// Effective monthly cost, e.g. ₹149 / 12 = ₹12.42.
+  double get perMonthInr => priceInr / months;
+
+  /// Whole-percent saving vs paying monthly for the same period
+  /// (yearly: 1 - 149/240 = 38%). 0 for the monthly plan itself.
+  int get savingPercent {
+    final monthly = kProPlans.first.priceInr * months;
+    return ((1 - priceInr / monthly) * 100).round();
+  }
+}
+
 /// Bookings allowed on the free plan. Pro (while the plan is active) is
 /// unlimited.
 const kFreeBookingLimit = 5;

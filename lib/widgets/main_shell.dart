@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/settings_provider.dart';
+import '../services/reminder_scheduler.dart';
 import 'app_header.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/orders/orders_screen.dart';
@@ -25,6 +28,20 @@ class MainShellState extends State<MainShell> {
     CustomersScreen(),
     HomeScreen(),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Ask for the Android 13+ notification permission once the user is in
+    // (after login or on launch), if reminders are switched on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (ProviderScope.containerOf(context, listen: false)
+          .read(notificationsEnabledProvider)) {
+        ReminderScheduler.requestPermission();
+      }
+    });
+  }
 
   void goToTab(int i) => setState(() => _index = i);
 

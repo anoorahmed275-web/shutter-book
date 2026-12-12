@@ -27,6 +27,8 @@ dependencies:
   in_app_purchase: ^3.3.2
   in_app_purchase_android: ^0.5.5
   mailer: ^7.3.1
+  flutter_local_notifications: ^23.0.4
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:
