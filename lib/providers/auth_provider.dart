@@ -176,6 +176,7 @@ class AuthRepository {
     user.logoPath = path;
     await user.save();
     _ref.invalidate(currentUserProvider);
+    _ref.read(profileRevisionProvider.notifier).state++;
   }
 
   Future<User> updateProfile({
@@ -218,12 +219,19 @@ class AuthRepository {
     }
     await user.save();
     _ref.invalidate(currentUserProvider);
+    _ref.read(profileRevisionProvider.notifier).state++;
     return user;
   }
 }
 
 final authRepositoryProvider =
     Provider<AuthRepository>((ref) => AuthRepository(ref));
+
+/// Bumped whenever the logged-in user's profile is saved. The User is a
+/// HiveObject edited in place, so [currentUserProvider] hands back the same
+/// instance and Riverpod would not rebuild its watchers; watching this too
+/// makes the header pick up a new studio name / logo right away.
+final profileRevisionProvider = StateProvider<int>((ref) => 0);
 
 /// Resolves the currently logged-in User from the users box using the
 /// session's stored id. Stays synchronous so the header/profile read it cheaply.

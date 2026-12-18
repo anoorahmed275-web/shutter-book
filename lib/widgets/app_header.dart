@@ -15,6 +15,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    ref.watch(profileRevisionProvider);
     final user = ref.watch(currentUserProvider);
     final reminders = ref.watch(remindersProvider);
     final businessName = user?.displayBusinessName ?? 'PVG App';

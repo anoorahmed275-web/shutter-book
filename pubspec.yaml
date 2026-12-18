@@ -1,7 +1,7 @@
 name: pvg_app
 description: PVG App - photo, video graphy studio booking and pipeline manager (offline, on-device)
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.3+5
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

@@ -540,17 +540,27 @@ class CalendarScreenState extends ConsumerState<CalendarScreen> {
       }
     }
 
-    final dayOrders = orders
-        .where((o) => _sameDay(o.eventDate, _selectedDate))
-        .toList()
-      ..sort((a, b) => a.eventDate.compareTo(b.eventDate));
+    // A booking belongs to every date that any of its event lines falls on,
+    // so a multi-day booking (e.g. 15th and 16th) shows under each day.
+    DateTime? lineOn(Order o, bool Function(DateTime) test) {
+      for (final line in o.eventLines) {
+        if (test(line.date)) return line.date;
+      }
+      return null;
+    }
 
-    final monthOrders = orders
-        .where((o) =>
-            o.eventDate.year == _displayDate.year &&
-            o.eventDate.month == _displayDate.month)
-        .toList()
-      ..sort((a, b) => b.eventDate.compareTo(a.eventDate));
+    DateTime? onSelectedDay(Order o) =>
+        lineOn(o, (d) => _sameDay(d, _selectedDate));
+    DateTime? inDisplayMonth(Order o) => lineOn(
+        o,
+        (d) =>
+            d.year == _displayDate.year && d.month == _displayDate.month);
+
+    final dayOrders = orders.where((o) => onSelectedDay(o) != null).toList()
+      ..sort((a, b) => onSelectedDay(a)!.compareTo(onSelectedDay(b)!));
+
+    final monthOrders = orders.where((o) => inDisplayMonth(o) != null).toList()
+      ..sort((a, b) => inDisplayMonth(b)!.compareTo(inDisplayMonth(a)!));
 
     // The lower section lists every booking in the visible month. The toggle
     // controls whether that list is shown at all.

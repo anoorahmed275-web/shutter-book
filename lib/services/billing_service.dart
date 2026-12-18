@@ -24,23 +24,22 @@ const kProProductId = 'pvg_pro';
 ///   | Base plan id | Billing period | Price (INR) | Per month | vs monthly |
 ///   |--------------|----------------|-------------|-----------|------------|
 ///   | monthly      | 1 month (P1M)  | ₹20         | ₹20.00    | -          |
-///   | six-months   | 6 months (P6M) | ₹120        | ₹20.00    | no saving  |
-///   | yearly       | 1 year (P1Y)   | ₹149        | ₹12.42    | ~38% off   |
+///   | six-months   | 6 months (P6M) | ₹100        | ₹16.67    | ~17% off   |
+///   | yearly       | 1 year (P1Y)   | ₹160        | ₹13.33    | ~33% off   |
 ///
 /// Notes:
 ///  * The price shown to users always comes live from Google Play, not from
 ///    these values, so Play Console must match this table. [kProPlans] is the
 ///    reference copy (and the base plan ids the app expects).
-///  * Yearly saves ~38% (12 × ₹20 = ₹240 vs ₹149). Don't advertise a bigger
-///    figure such as "55%": Play can flag misleading pricing claims.
-///  * 6 months costs the same as 6 × monthly, so it should not be labelled
-///    as a saving.
+///  * Yearly saves ~33% (12 × ₹20 = ₹240 vs ₹160); 6 months saves ~17%
+///    (6 × ₹20 = ₹120 vs ₹100). Don't advertise bigger figures: Play can
+///    flag misleading pricing claims.
 ///  * Pro gives unlimited bookings while the plan is active; the free plan
 ///    allows [kFreeBookingLimit] bookings.
 const kProPlans = <ProPlan>[
   ProPlan(basePlanId: 'monthly', months: 1, priceInr: 20),
-  ProPlan(basePlanId: 'six-months', months: 6, priceInr: 120),
-  ProPlan(basePlanId: 'yearly', months: 12, priceInr: 149),
+  ProPlan(basePlanId: 'six-months', months: 6, priceInr: 100),
+  ProPlan(basePlanId: 'yearly', months: 12, priceInr: 160),
 ];
 
 /// One Pro base plan in Play Console (reference pricing, see [kProPlans]).
@@ -61,11 +60,11 @@ class ProPlan {
   /// Price in Indian rupees, as set in Play Console.
   final int priceInr;
 
-  /// Effective monthly cost, e.g. ₹149 / 12 = ₹12.42.
+  /// Effective monthly cost, e.g. ₹160 / 12 = ₹13.33.
   double get perMonthInr => priceInr / months;
 
   /// Whole-percent saving vs paying monthly for the same period
-  /// (yearly: 1 - 149/240 = 38%). 0 for the monthly plan itself.
+  /// (yearly: 1 - 160/240 = 33%). 0 for the monthly plan itself.
   int get savingPercent {
     final monthly = kProPlans.first.priceInr * months;
     return ((1 - priceInr / monthly) * 100).round();
@@ -77,6 +76,55 @@ class ProPlan {
 const kFreeBookingLimit = 5;
 
 const _kProUnlockedKey = 'pro_unlocked';
+
+/// One purchasable Pro plan as loaded live from Google Play (one per base
+/// plan: monthly, six-months, yearly).
+@immutable
+class ProOption {
+  const ProOption({
+    required this.basePlanId,
+    required this.product,
+    required this.priceLabel,
+    required this.months,
+    required this.recurringMicros,
+    this.savingPercent = 0,
+  });
+
+  /// Base plan id from Play Console, e.g. 'yearly'.
+  final String basePlanId;
+
+  /// The Play product entry to pass to the purchase sheet for this plan.
+  final ProductDetails product;
+
+  /// Localised price from Google Play, e.g. "₹160.00 / year".
+  final String priceLabel;
+
+  /// Billing period in months (1, 6, 12), 0 if unknown.
+  final int months;
+
+  /// Recurring price in micros, used to work out [savingPercent].
+  final int recurringMicros;
+
+  /// Whole-percent saving vs paying monthly for the same period, from the
+  /// live Play prices. 0 for the monthly plan or when there is no saving.
+  final int savingPercent;
+
+  String get title => switch (basePlanId) {
+        'monthly' => 'Monthly',
+        'six-months' => '6 Months',
+        'yearly' => 'Yearly',
+        _ => product.title,
+      };
+
+  ProOption withSaving(int percent) => ProOption(
+        basePlanId: basePlanId,
+        product: product,
+        priceLabel: priceLabel,
+        months: months,
+        recurringMicros: recurringMicros,
+        savingPercent: percent,
+      );
+}
 
 @immutable
 class ProState {
@@ -92,11 +140,12 @@ class ProState {
   /// False when Google Play billing is unavailable on this device.
   final bool storeAvailable;
 
-  /// Product from Google Play, or null if not (yet) loaded / not found.
-  final ProductDetails? product;
+  /// Plans loaded from Google Play, in [kProPlans] order. Empty if not (yet)
+  /// loaded / not found.
+  final List<ProOption> options;
 
-  /// Localised price from Google Play, e.g. "₹499.00 / month".
-  final String? priceLabel;
+  /// Base plan id the user has picked on the Upgrade screen.
+  final String? selectedPlanId;
 
   /// Last error to surface to the user (cleared after it is shown).
   final String? error;
@@ -106,18 +155,29 @@ class ProState {
     this.loading = true,
     this.purchasing = false,
     this.storeAvailable = false,
-    this.product,
-    this.priceLabel,
+    this.options = const [],
+    this.selectedPlanId,
     this.error,
   });
+
+  /// The picked plan, or the first one if nothing valid is picked.
+  ProOption? get selected {
+    for (final o in options) {
+      if (o.basePlanId == selectedPlanId) return o;
+    }
+    return options.isEmpty ? null : options.first;
+  }
+
+  /// Localised price of the picked plan, e.g. "₹160.00 / year".
+  String? get priceLabel => selected?.priceLabel;
 
   ProState copyWith({
     bool? isPro,
     bool? loading,
     bool? purchasing,
     bool? storeAvailable,
-    ProductDetails? product,
-    String? priceLabel,
+    List<ProOption>? options,
+    String? selectedPlanId,
     String? error,
     bool clearError = false,
   }) =>
@@ -126,8 +186,8 @@ class ProState {
         loading: loading ?? this.loading,
         purchasing: purchasing ?? this.purchasing,
         storeAvailable: storeAvailable ?? this.storeAvailable,
-        product: product ?? this.product,
-        priceLabel: priceLabel ?? this.priceLabel,
+        options: options ?? this.options,
+        selectedPlanId: selectedPlanId ?? this.selectedPlanId,
         error: clearError ? null : (error ?? this.error),
       );
 }
@@ -173,12 +233,18 @@ class ProNotifier extends StateNotifier<ProState> {
         return;
       }
       final response = await _iap.queryProductDetails({kProProductId});
-      final product = _pickProduct(response.productDetails);
+      final options = _options(response.productDetails);
+      // Keep the user's pick if it is still offered, else default to the
+      // best-value yearly plan (or the first plan Play returned).
+      final ids = options.map((o) => o.basePlanId).toSet();
+      final picked = ids.contains(state.selectedPlanId)
+          ? state.selectedPlanId
+          : (ids.contains('yearly') ? 'yearly' : options.firstOrNull?.basePlanId);
       state = state.copyWith(
         loading: false,
         storeAvailable: true,
-        product: product,
-        priceLabel: product == null ? null : _priceLabel(product),
+        options: options,
+        selectedPlanId: picked,
       );
       await _syncOwnership();
     } catch (e) {
@@ -190,7 +256,7 @@ class ProNotifier extends StateNotifier<ProState> {
   /// Opens the Google Play purchase sheet. Returns false (with [ProState.error]
   /// set) when the purchase could not be started.
   Future<bool> buy() async {
-    final product = state.product;
+    final product = state.selected?.product;
     if (!state.storeAvailable || product == null) {
       state = state.copyWith(
           error: 'Pro is not available right now. Please make sure Google '
@@ -210,6 +276,12 @@ class ProNotifier extends StateNotifier<ProState> {
           purchasing: false, error: 'Could not start the purchase.');
       return false;
     }
+  }
+
+  /// Picks which plan [buy] will purchase.
+  void select(String basePlanId) {
+    if (state.purchasing) return;
+    state = state.copyWith(selectedPlanId: basePlanId);
   }
 
   /// Re-checks Play for purchases owned by this Google account.
@@ -276,15 +348,81 @@ class ProNotifier extends StateNotifier<ProState> {
   }
 
   /// For a subscription Play returns one entry per base plan / offer the user
-  /// is eligible for. Prefer an eligible offer (trial/intro), else the base
-  /// plan.
-  static ProductDetails? _pickProduct(List<ProductDetails> list) {
-    if (list.isEmpty) return null;
-    final play = list.whereType<GooglePlayProductDetails>().toList();
-    for (final p in play) {
-      if (_offer(p)?.offerId != null) return p;
+  /// is eligible for. Builds one option per base plan, preferring an eligible
+  /// offer (trial/intro) over the plain base plan, ordered as in [kProPlans].
+  static List<ProOption> _options(List<ProductDetails> list) {
+    final byPlan = <String, GooglePlayProductDetails>{};
+    for (final p in list.whereType<GooglePlayProductDetails>()) {
+      final offer = _offer(p);
+      if (offer == null) continue;
+      final existing = byPlan[offer.basePlanId];
+      if (existing == null ||
+          (offer.offerId != null && _offer(existing)?.offerId == null)) {
+        byPlan[offer.basePlanId] = p;
+      }
     }
-    return list.first;
+
+    // Not a subscription (e.g. a one-time product): a single option.
+    if (byPlan.isEmpty) {
+      if (list.isEmpty) return const [];
+      final p = list.first;
+      return [
+        ProOption(
+          basePlanId: p.id,
+          product: p,
+          priceLabel: p.price,
+          months: 0,
+          recurringMicros: (p.rawPrice * 1000000).round(),
+        ),
+      ];
+    }
+
+    int rank(String id) {
+      final i = kProPlans.indexWhere((x) => x.basePlanId == id);
+      return i < 0 ? kProPlans.length : i;
+    }
+
+    final ids = byPlan.keys.toList()
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    final options = [
+      for (final id in ids)
+        () {
+          final p = byPlan[id]!;
+          final recurring = _offer(p)!.pricingPhases.lastOrNull;
+          return ProOption(
+            basePlanId: id,
+            product: p,
+            priceLabel: _priceLabel(p),
+            months: recurring == null ? 0 : _months(recurring.billingPeriod),
+            recurringMicros: recurring?.priceAmountMicros ?? 0,
+          );
+        }(),
+    ];
+
+    // Saving vs the monthly plan, from the live prices in the user's
+    // currency (so it is right in every country, not just India).
+    final monthly = options.where((o) => o.months == 1).firstOrNull;
+    if (monthly == null || monthly.recurringMicros <= 0) return options;
+    return [
+      for (final o in options)
+        if (o.months > 1)
+          o.withSaving(((1 -
+                      o.recurringMicros /
+                          (monthly.recurringMicros * o.months)) *
+                  100)
+              .round()
+              .clamp(0, 100))
+        else
+          o,
+    ];
+  }
+
+  /// ISO-8601 period ("P1M", "P6M", "P1Y") to months; 0 if not whole months.
+  static int _months(String iso) {
+    final m = RegExp(r'^P(\d+)([MY])$').firstMatch(iso);
+    if (m == null) return 0;
+    final n = int.parse(m.group(1)!);
+    return m.group(2) == 'Y' ? n * 12 : n;
   }
 
   static SubscriptionOfferDetailsWrapper? _offer(GooglePlayProductDetails p) {
